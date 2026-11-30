@@ -1,0 +1,85 @@
+.container {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--d-text);
+  text-align: left;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th, .table td { padding: 12px clamp(10px, 1.3vw, 21px); vertical-align: middle; }
+.table thead th {
+  background: var(--d-bg);
+  border-bottom: 1px solid var(--d-line);
+  color: var(--d-muted);
+  font-size: .8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.table tbody tr + tr { border-top: 1px solid var(--d-line); }
+.table tbody tr[data-selected="true"] { background: var(--d-soft); }
+.table .identity { min-width: 8rem; }
+.identity strong { display: block; font-weight: 550; }
+.id { display: block; margin-top: 2px; color: var(--d-muted); font: 400 .8125rem/1.5 "SFMono-Regular", Consolas, monospace; }
+.table .action { text-align: end; }
+.action button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--d-line);
+  border-radius: 7px;
+  color: var(--d-text);
+  background: var(--d-surface);
+  font-size: .8125rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.action button:hover { border-color: var(--d-muted); }
+.mobileLabel { display: none; }
+.inspector { scroll-margin-top: 6rem; }
+
+@container (max-width: 46rem) {
+  .table, .table tbody { display: block; }
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 12px 16px;
+    padding: 16px clamp(16px, 4cqi, 24px);
+  }
+  .table .identity, .table td { min-width: 0; padding: 0; }
+  .identity { grid-area: 1 / 1; }
+  .status { grid-area: 1 / 2; justify-self: end; }
+  .mobileLabel { display: block; margin-bottom: 2px; color: var(--d-muted); font-size: .75rem; }
+  .table .action { align-self: end; justify-self: end; }
+  .action button { min-height: 40px; }
+}
+
+.details { display: grid; gap: 16px; }
+.details p:empty { display: none; }
+.assurance { margin-top: 16px; color: var(--d-muted); font-size: .875rem; }
+.assurance summary {
+  width: fit-content;
+  padding-block: 8px;
+  color: var(--d-text);
+  cursor: pointer;
+  font-weight: 550;
+}
+.assurance[open] summary { margin-bottom: 12px; }
+.assurance > div { margin-bottom: 10px; }
+@media (max-width: 480px) {
+  .details dl.detailList > div { display: grid; gap: 4px; }
+  .details dl.detailList dt { max-width: none; }
+  .details dl.detailList dd { text-align: start; }
+}
