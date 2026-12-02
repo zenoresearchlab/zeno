@@ -1,85 +1,120 @@
-# ZENO — Adaptive Privacy Infrastructure
+# ZENO — The Confidential Interoperability Protocol
 
-Next.js landing page, conceptual documentation, and an educational privacy playground.
+ZENO connects a wallet-authenticated cross-chain request to computation on encrypted inputs and recipient-controlled disclosure. The dashboard includes a working two-chain development route and a BFV engine with browser-side encryption and server-side evaluation. Robinhood Chain is the initial public ecosystem.
 
-## Run locally
+**Connect everything. Reveal only what's necessary.**
 
-Requires Node.js 22.18 or newer (the dependency-free tests use native TypeScript support).
+## Run the dashboard
+
+Use Node.js 24 with native SQLite support and an EVM wallet that supports signing messages. Run these commands from the repository root.
 
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
-The homepage is served at `/`, the dashboard at `/app`, the educational playground
-at `/app/playground`, and the architecture and developer guide at `/docs`.
-The landing page links to the dashboard; the interactive playground is only inside it.
+Open [the dashboard](http://localhost:3000/dashboard) and select **Connect Wallet**. Choose your EVM wallet in Privy, then sign ZENO’s one-time login message. Direct Engine computations work with an authenticated wallet even when the local relay is offline. The landing page, developer documentation and changelog are public. The previous `/app` entry leads to the new dashboard.
 
-## Current scope
+## Try an entire cross-chain request
 
-- Adaptive privacy positioning and proposed product ecosystem.
-- Interactive FHE, ZKP, and MPC architecture explanations.
-- Local plaintext simulations of addition, threshold verification, and a joint average.
-- Example trust-policy compatibility checks and output visibility controls.
-- Proposed TypeScript SDK example, explicitly marked as illustrative.
-- Responsive navigation, contact email preparation, and accessible reduced-motion support.
+Install Foundry with the `anvil` executable on your path. Start the local chains in a separate terminal and leave them running. The bootstrap binds to loopback, deploys source and receiver contracts and writes their addresses and deployment evidence to `.zeno/local-route.json`.
 
-The SDK, backend execution services, encryption, proof generation, MPC protocols, and on-chain integrations are not implemented. Product labels describe planned or proposed capabilities. The playground does not provide confidentiality, authentication, or cryptographic access control. Its inputs are example values held in React state; the simulation does not send them to an API or persist them.
+```sh
+npm run gateway:local
+```
+
+Start the website with its local routes enabled in a second terminal.
+
+```sh
+ZENO_LOCAL_CHAINS=1 npm run dev
+```
+
+1. Select **Local source** in your wallet or in the workspace network selector and sign in on that chain. The source is chain 31337 at `http://127.0.0.1:8545`. The destination is chain 31338 at `http://127.0.0.1:8546`.
+2. Fund your wallet with local gas if needed. Replace `<wallet-address>` with your public address in `cast rpc --rpc-url http://127.0.0.1:8545 anvil_setBalance <wallet-address> 0xde0b6b3a7640000`. This sets a balance of one disposable local ETH. Repeat on port 8546 for wallet-signed contract deployment or administration on the destination.
+3. Open **Gateway → Messaging**, select **Encrypted Computation**, enter two integers from 0 through 255 and keep your connected account as the recipient. **Encrypt & Send** encrypts the inputs and obtains the source fee estimate. Review the quote and select **Sign source transaction**.
+4. In **Activity**, inspect the source receipt, destination delivery, and result registration. If delivery is interrupted, use **Check / resume delivery** on the same message.
+5. Follow **Inspect encrypted result** in the same tab. Select **Decrypt Result** to open the output. For addition with inputs 17 and 25, the result is 42. A page reload or a wallet change discards the tab’s decryption key.
+
+The Contracts workspace also accepts a registered encrypted addition for the experimental counter. Its evaluator signs the state change. Later updates use the Engine payload API with the previous encrypted output and a same-key operand.
+
+These chains are disposable. Each restart creates a new deployment. Keep the bootstrap and website pointed at the same manifest and RPC ports. Use a new database for a fresh workspace if you also want to start with empty history.
+
+## Protocol components
+
+| Dashboard | Working capabilities |
+| --- | --- |
+| Gateway | Encrypt inputs, quote source gas, sign a source transaction, verify a domain-bound source event, deliver to the receiver, record the encrypted result and inspect a wallet’s history. |
+| Engine | Encrypt two unsigned 8-bit inputs in the browser, evaluate one BFV addition, subtraction or multiplication on the server, and decrypt the signed integer result in the original tab. |
+| Contracts | Deploy and inspect local CrossChainReceiver and EncryptedCounter contracts. Inspect registered result digests, contract state and permissions. Token and auction interfaces are design references. |
+| SDK | Import `connectProtocolClient` from `@/lib/sdk/client` inside this application. The browser client shares the wallet session, encryption context, gateway requests and contract readers used by the dashboard. Examples and the API reference are at `/dashboard/sdk`. |
+
+Overview counts and history come from the signed-in wallet’s records. The network panel checks RPC identity and the latest block. Public mainnet (4663) and testnet (46630) use Robinhood’s documented configuration. Confidential messaging is enabled only on the verified local pair. [Robinhood Chain network configuration](https://docs.robinhood.com/chain/connecting/)
+
+Older educational tools remain accessible through their existing `/app/*` routes after sign-in. Their plaintext simulations are labelled separately from Engine executions and on-chain receipts.
+
+## Storage and configuration
+
+| Setting | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_PRIVY_APP_ID` | Optional build-time override for ZENO’s public Privy App ID. Allow the deployed website origin in the Privy app’s domain settings. |
+| `ZENO_DB_PATH` | SQLite database for sessions, ciphertexts, execution history and request checkpoints. Defaults to `.zeno/protocol.sqlite`. Use a persistent, access-controlled volume for a long-running Node server. |
+| `ZENO_APP_ORIGIN` | Canonical website origin for wallet authentication. Set to the HTTPS origin behind a trusted reverse proxy. Loopback HTTP is supported for development. |
+| `ZENO_LOCAL_CHAINS=1` | Expose the two loopback development networks to the dashboard. |
+| `ZENO_LOCAL_SOURCE_PORT`, `ZENO_LOCAL_DESTINATION_PORT` | Optional distinct ports for the disposable EVMs. Set identical values in both terminals. Defaults are 8545 and 8546. |
+| `ZENO_GATEWAY_MANIFEST` | Override the local route manifest location for both the bootstrap and server. Defaults to `.zeno/local-route.json`. |
+
+The local relay uses the disposable destination node’s unlocked development account. Keep these RPCs on loopback. A public deployment needs a production transport, provisioned endpoints, appropriate finality rules, durable storage and a separately secured operator.
+
+## Confidentiality and trust model
+
+- **Wallet access.** Privy manages the external wallet connection. ZENO uses that wallet for signatures, network changes and transactions. The server verifies the signature of a domain-, account- and chain-bound challenge. The nonce expires after five minutes and is consumed once. The server stores a hash of the eight-hour session token. Reloading a dashboard URL restores its signed session while Privy reconnects the wallet. Signing resumes after the provider confirms the original account and chain. A confirmed account or network change, expiry or sign-out locks the workspace.
+- **Computation.** The browser and Node evaluator use the same MIT-licensed Microsoft SEAL implementation through `node-seal`. BFV fits the MVP because it supports exact integer arithmetic and both runtimes can load the same ciphertext format through WebAssembly. The fixed context uses polynomial modulus degree 4096 and a 128-bit security parameter set. A single arithmetic operation fits the supported input range and noise budget. The evaluator receives ciphertexts, the operation and routing metadata. It cannot prove a confidential input lies within the range enforced by the official client. [Microsoft SEAL](https://github.com/microsoft/SEAL)
+- **Disclosure.** The sending wallet is the supported recipient. Access checks apply on the server and decryption requires the BFV key in the original tab. The wallet signing key and BFV key have separate roles. A reload, disconnect or wallet change clears the BFV key. The retrieval log records that the authorized wallet fetched ciphertext. Only the browser sees the decrypted number.
+- **Transport and correctness.** A trusted operator checks the confirmed source event and delivers to a verified destination receiver. One confirmed block is sufficient for these two local EVMs. On-chain digests bind the registered ciphertext to a request. Computation correctness still depends on the evaluator. Cross-wallet key distribution, proof-verified evaluation, production finality and public confidential routes remain development work.
+- **Visible metadata.** Wallet addresses, endpoints, route, operation, timestamps and commitments may be visible to the server or chain observers. Confidentiality of inputs and results does not provide anonymity.
 
 ## Validation
 
 ```sh
 npm run lint
 npx --no-install tsc --noEmit
-node --test tests/privacy-demo.test.mjs
-npm run build -- --webpack
+npm test
+npm run test:gateway
+npm run build
 ```
 
-Webpack is available for production verification when sandbox restrictions prevent Turbopack's CSS worker from binding a local port. The default build script and existing Next.js configuration are preserved.
+The gateway integration test requires Anvil. It launches two temporary local nodes and exercises delivery, recovery, replay rejection, encrypted computation, disclosure, deployment and contract permissions. Unit tests cover wallet authentication, authorization, BFV arithmetic and cancellation, malformed inputs and existing workspace behavior. The local contracts ship with compiled artifacts. Regenerate them with `SOLC=/path/to/solc node scripts/compile-local-contracts.mjs` using Solidity 0.8.28.
 
-The logic tests cover backend recommendations, arithmetic and threshold boundaries, incompatible trust policies, invalid or missing inputs, and permitted numeric limits.
+## Source map
 
-## Main implementation files
+| Area | Implementation |
+| --- | --- |
+| Dashboard routing and responsive console | `app/dashboard/`, `components/protocol/` |
+| Signed sessions and wallet gate | `app/api/auth/`, `components/wallet/`, `lib/auth/` |
+| Authenticated protocol APIs and storage | `app/api/protocol/`, `lib/protocol/` |
+| Encryption, evaluation and disclosure | `lib/engine/` |
+| Gateway, manifests and contract reads | `lib/gateway/`, `lib/contracts/`, `contracts/`, `scripts/gateway-local.mjs` |
+| Browser SDK | `lib/sdk/client.ts` |
+| Public narrative, 3D illustration and documentation | `app/page.tsx`, `app/engine-model.tsx`, `app/docs/` |
 
-- `app/page.tsx`: landing-page narrative and section structure.
-- `app/privacy-architecture.tsx`: interactive proposed execution architecture.
-- `app/privacy-playground.tsx`: educational configuration and result interface.
-- `lib/privacy-demo.ts`: pure simulation logic and compatibility checks.
-- `lib/zeno-content.ts`: shared backend descriptions, product status, use cases, and proposed SDK example.
-- `app/docs/page.tsx`: current implementation scope and conceptual developer documentation.
-- `app/site-interactions.tsx`: responsive navigation and contact email preparation.
-- `app/landing.module.css`: responsive landing layout and hero animation.
-- `app/globals.css`: shared controls, focus states, and reduced-motion styles.
-- `app/layout.tsx`: SEO and social metadata.
+The landing hero follows encryption, computation and disclosure. Drag it or use the arrow keys to rotate, and press Home to reset. An isometric fallback is available while WebGL loads. Existing photograph credits are in `public/images/CREDITS.md`.
 
-The homepage uses an original generated concept rendering of the Zeno engine. Credits for the existing photographs are in `public/images/CREDITS.md`.
+## GitHub changelog
 
-## Application dashboard
+The landing page links to the [Zeno repository](https://github.com/zenoresearchlab/zeno)
+and to `/changelog`. The changelog checks for new GitHub activity every 60 seconds
+while open. It includes pushes and changes across branches, with links to the
+corresponding GitHub commits or diffs.
 
-Open `/app` for the local development workspace. The landing page remains at `/`.
-Dashboard routes include Overview, Privacy Engine, Compute, Proofs, Execution Receipts,
-Assets, Payments, Markets, Private AI, Playground, API Keys, Documentation, and
-Network/Security/Preferences settings. The dashboard has its own light/dark theme,
-collapsible sidebar, mobile drawer, search, notifications, and injected-wallet menu.
+For a private repository, configure `ZENO_CHANGELOG_GITHUB_TOKEN` as a server-only
+deployment secret. Use a fine-grained GitHub token scoped to `zenoresearchlab/zeno`
+with read-only **Contents** access. The changelog makes activity summaries and
+branch names visible to website visitors. GitHub checks each visitor's own
+repository permissions when they open a commit or diff.
 
-Policies, job metadata, and simulation receipts persist in browser local storage.
-Simulation input values and arithmetic results are not persisted or exported in receipts.
-The schema parser rejects malformed records and omits unknown fields; interrupted jobs
-are restored as cancelled. This is a local workspace, not a multi-user backend.
-
-The network module uses Robinhood's documented mainnet and testnet configuration.
-The public RPC is checked using its chain ID before reading a latest block or public
-native balance. EIP-6963/EIP-1193 browser wallets are supported without additional
-packages. The app can request account connection or a network switch; no transaction
-or signature request is implemented. Public RPCs can be unavailable or rate limited.
-
-Real FHE encryption/execution, proof generation, MPC execution, operator attestations,
-authenticated asset-state proofs, API keys, on-chain policy registration, and all
-financial execution remain unavailable. The protected computation adapter contract
-accepts ciphertext bytes, not sensitive plaintext or decryption secrets. Receipt
-checksums are SHA-256 metadata integrity checks, not signatures or proof of execution.
-
-Run `node tests/run-dashboard-tests.mjs` to compile the pure dashboard modules into
-an isolated temporary directory and test arithmetic, cancellation, policy constraints,
-artifact integrity, storage restoration, and RPC identity checks. No dependencies
-are installed by this test runner.
+When GitHub is unavailable, the page displays a snapshot of up to 30 published
+commits. `next build` refreshes this snapshot from the checkout's `origin/main`
+or from a matching GitHub Actions or Vercel deployment of `main`. For another
+checkout layout, set `CHANGELOG_PUBLISHED_REF` at build time to a known published
+Git ref or full commit SHA. Source archives without Git metadata retain the
+snapshot bundled in `lib/changelog-history.json`.

@@ -6,11 +6,13 @@ import styles from "./documentation.module.css";
 const contents = [
   { id: "overview", label: "Overview" },
   { id: "architecture", label: "Architecture" },
+  { id: "cross-chain-messaging", label: "Cross-chain messaging" },
   { id: "cryptography", label: "Cryptographic foundations" },
-  { id: "privacy-policies", label: "Privacy policies" },
-  { id: "proposed-sdk", label: "Proposed SDK" },
-  { id: "playground-guide", label: "Playground guide" },
-  { id: "product-status", label: "Product status" },
+  { id: "trust-assumptions", label: "Trust assumptions" },
+  { id: "privacy-policies", label: "Disclosure policies" },
+  { id: "proposed-sdk", label: "Repository SDK" },
+  { id: "playground-guide", label: "First calculation" },
+  { id: "product-status", label: "Implementation status" },
   { id: "further-reading", label: "Further reading" },
 ];
 

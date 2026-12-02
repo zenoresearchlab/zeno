@@ -4,19 +4,16 @@ import Link from "next/link";
 import { useState } from "react";
 import { operationNames, type Job } from "@/lib/dashboard/model";
 import { networks } from "@/lib/dashboard/network";
+import { protocolComponents } from "@/lib/protocol-components";
 import { backends, type Backend } from "@/lib/zeno-content";
 import { useWorkspace } from "./provider";
 import { Badge, Icon, PageHeading, dateTime, short } from "./ui";
 import styles from "./overview.module.css";
 
 const backendKeys: Backend[] = ["fhe", "zkp", "mpc"];
-const stages = [
-  { name: "Application", icon: "overview" },
-  { name: "Policy engine", icon: "engine" },
-  { name: "Backend", icon: null },
-  { name: "Output", icon: "security" },
-  { name: "Chain", icon: "network" },
-] as const;
+const componentIcons = {
+  "ZENO Engine": "engine", "ZENO Contracts": "docs", "ZENO Gateway": "network", "ZENO SDK": "keys",
+};
 
 const shortcuts = [
   { name: "Run a computation", path: "compute", icon: "compute" },
@@ -52,7 +49,7 @@ export function NetworkStatus() {
         <div><dt>Wallet</dt><dd>{state.address ? short(state.address) : "Not connected"}</dd></div>
         {state.address && <div><dt>Wallet network</dt><dd>{state.walletChain === null ? "Unchecked" : state.walletChain === chain.id ? "Matched" : `Different chain (${state.walletChain})`}</dd></div>}
       </dl>
-      <p className={styles.networkNote}>Public chain reads only. Simulations run in this browser.</p>
+      <p className={styles.networkNote}>Public RPC reads are available when the endpoint responds. ZENO cross-chain routes are proposed.</p>
     </section>
   );
 }
@@ -91,29 +88,30 @@ export function WorkspaceArchitecture() {
   const backend = backends[selected];
 
   return (
-    <section className={styles.engine} aria-labelledby="overview-engine-title">
+    <section className={styles.engine} aria-labelledby="protocol-architecture-title">
       <div className={styles.engineTop}>
-        <div><h2 id="overview-engine-title">Privacy engine</h2><p>Proposed execution path</p></div>
-        <div className={styles.switcher} role="group" aria-label="Explore proposed backends">
+        <h2 id="protocol-architecture-title">Confidential Interoperability Protocol</h2>
+        <p>Proposed architecture</p>
+      </div>
+      <ul className={styles.pipeline} aria-label="Core protocol components">
+        {protocolComponents.map((component, index) => (
+          <li key={component.name}>
+            <Link href={`/docs#${component.name.toLowerCase().replaceAll(" ", "-")}`}>
+              <span className={styles.node} data-core={component.name === "ZENO Engine"}><Icon name={componentIcons[component.name]} /></span>
+              <strong className={styles.stageName}>{component.name}</strong>
+              <span className={styles.componentDescription}>{component.description}</span>
+            </Link>
+            {index < protocolComponents.length - 1 && <span className={styles.wire} aria-hidden="true" />}
+          </li>
+        ))}
+      </ul>
+      <div className={styles.readout}>
+        <div aria-live="polite" aria-atomic="true"><h3>{backend.fullName}</h3><p>{backend.example}</p></div>
+        <div className={styles.switcher} role="group" aria-label="Explore cryptographic foundations">
           {backendKeys.map(key => (
             <button type="button" key={key} aria-pressed={selected === key} onClick={() => setSelected(key)}>{backends[key].name}</button>
           ))}
         </div>
-      </div>
-      <ol className={styles.pipeline} aria-label="Proposed workflow stages">
-        {stages.map((stage, i) => (
-          <li key={stage.name}>
-            <div className={styles.node} data-core={!stage.icon}>
-              {stage.icon ? <Icon name={stage.icon} /> : <span key={selected}>{backend.name}</span>}
-            </div>
-            <span className={styles.stageName}>{stage.name}</span>
-            {i < stages.length - 1 && <span key={selected} className={styles.wire} aria-hidden="true" />}
-          </li>
-        ))}
-      </ol>
-      <div className={styles.readout} aria-live="polite" aria-atomic="true">
-        <span className={styles.signal} aria-hidden="true" />
-        <div key={selected}><h3>{backend.title}</h3><p>{backend.example}</p></div>
       </div>
     </section>
   );
@@ -132,7 +130,7 @@ export function Overview() {
 
   return (
     <div className={styles.overview}>
-      <PageHeading title="Workspace overview" description="Manage your privacy workflows and track local execution activity.">
+      <PageHeading title="Workspace overview" description="Explore the proposed protocol, configure disclosure policies, and track simulations run in this browser.">
         <Link href="/app/engine" className="d-button d-button-yellow"><Icon name="plus" />Create a workflow</Link>
       </PageHeading>
       <nav className={styles.metrics} aria-label="Workspace metrics">

@@ -44,7 +44,7 @@ export function PrivacyArchitecture() {
             ))}
           </div>
         </div>
-        <ol ref={flowRef} className={styles.flow} data-visible={flowVisible} aria-label="Proposed execution stages">
+        <ol ref={flowRef} className={styles.flow} data-visible={flowVisible} data-parallax="architecture" aria-label="Proposed execution stages">
           {stages.map((stage, index) => (
             <li key={stage.name} className={styles.stage}>
               <div className={styles.device} data-policy={stage.name === "Policy engine" || undefined}>

@@ -182,6 +182,14 @@
   scroll-margin-top: 28px;
 }
 
+.responsibilities {
+  display: grid;
+  gap: 5px;
+  padding-inline-start: 20px;
+  color: var(--muted);
+  list-style: disc;
+}
+
 .backend :global(.backend-acronym) {
   border: none;
   border-radius: 5px;

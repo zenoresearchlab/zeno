@@ -1,0 +1,277 @@
+.figure {
+  --trace: #858a79;
+  --diagram-fill: color-mix(in srgb, var(--surface) 60%, white);
+  --diagram-line: var(--rule);
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  color: var(--graphite);
+}
+
+.caption {
+  padding: .75rem 0;
+  border-top: 1px solid var(--graphite);
+  border-bottom: 1px solid var(--diagram-line);
+  font: 550 .8125rem/1.45 var(--mono);
+  letter-spacing: .005em;
+}
+
+.comparison {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: left;
+}
+.fieldColumn { width: clamp(5.5rem, 18cqw, 7rem); }
+.comparison :is(th, td) {
+  vertical-align: top;
+  padding: .9rem clamp(.625rem, 2.5cqw, 1.125rem);
+  border-bottom: 1px solid var(--diagram-line);
+}
+.comparison thead th {
+  font-size: clamp(1rem, 2.7cqw, 1.25rem);
+  font-weight: 550;
+  line-height: 1.25;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.comparison tbody th {
+  padding-left: 0;
+  color: var(--secondary);
+  font: 500 .8125rem/1.5 var(--mono);
+}
+.comparison tbody td {
+  font: 500 .8125rem/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+.comparison td:last-child, .comparison th:last-child { border-left: 1px solid var(--diagram-line); }
+.comparison code {
+  font: inherit;
+  color: var(--graphite);
+}
+.ciphertext {
+  --highlight: color-mix(in srgb, var(--accent) 60%, white);
+  background: var(--highlight);
+  box-shadow: .15rem 0 var(--highlight), -.15rem 0 var(--highlight);
+}
+.comparison .visibility td {
+  color: var(--secondary);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.48;
+}
+
+.flow, .topology {
+  border-bottom: 1px solid var(--diagram-line);
+  background-color: var(--diagram-fill);
+  background-image: radial-gradient(circle, var(--diagram-line) .65px, transparent .85px);
+  background-size: 14px 14px;
+}
+.flow {
+  --mark-width: clamp(3.5rem, 7.5cqw, 5rem);
+  --mark-height: calc(var(--mark-width) * .875);
+  --mark-edge: calc(var(--mark-width) * .45);
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0;
+  padding: clamp(1.75rem, 3.8cqw, 3rem) .5rem;
+  list-style: none;
+}
+.station {
+  position: relative;
+  display: grid;
+  grid-template-rows: var(--mark-height) 1fr;
+  justify-items: center;
+  gap: .625rem;
+  min-width: 0;
+  padding-inline: .2rem;
+  text-align: center;
+}
+.station span {
+  max-width: 13ch;
+  font: 550 clamp(.875rem, 1.22cqw, 1rem)/1.35 var(--mono);
+  letter-spacing: -.015em;
+  text-wrap: balance;
+}
+.stationMark { display: block; width: var(--mark-width); height: var(--mark-height); }
+.station:not(:last-child)::before, .station:not(:last-child)::after {
+  position: absolute;
+  content: "";
+  color: var(--trace);
+}
+.station:not(:last-child)::before {
+  top: calc(var(--mark-height) / 2);
+  left: calc(50% + var(--mark-edge));
+  width: calc(100% - var(--mark-edge) * 2);
+  border-top: 1px solid;
+}
+.station:not(:last-child)::after {
+  width: 6px;
+  height: 6px;
+  top: calc(var(--mark-height) / 2 - 2.5px);
+  left: calc(150% - var(--mark-edge) - 6px);
+  border-top: 1px solid;
+  border-right: 1px solid;
+  transform: rotate(45deg);
+}
+
+.topology { padding: clamp(1.5rem, 5cqw, 2.5rem) clamp(.625rem, 3cqw, 1.5rem); }
+.hub {
+  position: relative;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  gap: .75rem;
+  margin: 0 auto;
+  padding: .625rem .875rem;
+  border: 1px solid var(--graphite);
+  background: var(--diagram-fill);
+}
+.junction { width: 2.4rem; height: 2.4rem; flex: none; }
+.hub strong { display: block; font: 650 1.0625rem/1.2 var(--mono); }
+.topology small {
+  display: block;
+  margin-top: .25rem;
+  color: var(--secondary);
+  font: 450 .8125rem/1.4 var(--mono);
+  text-wrap: balance;
+}
+.hub::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  height: 1.5rem;
+  border-left: 1px dashed var(--trace);
+}
+.networks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.networks li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: 1.125rem .375rem 0;
+  text-align: center;
+}
+.networks li::before, .networks li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+}
+.networks li::before { left: 0; right: 0; border-top: 1px dashed var(--trace); }
+.networks li:first-child::before { left: 50%; }
+.networks li:last-child::before { right: 50%; }
+.networks li::after { left: 50%; height: 1.125rem; border-left: 1px dashed var(--trace); }
+.terminal {
+  width: .625rem;
+  height: .625rem;
+  margin-bottom: .5rem;
+  border: 1px solid var(--graphite);
+  background: var(--diagram-fill);
+}
+.networks li:first-child .terminal { background: var(--accent); }
+.networks strong { font-size: 1rem; font-weight: 550; line-height: 1.3; text-wrap: balance; }
+
+/* At tablet widths the route turns down at the gateway and continues left. */
+@container (29rem < width <= 44rem) {
+  .flow { --row-gap: 2rem; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--row-gap); }
+  .station:nth-child(4) { grid-area: 2 / 3; }
+  .station:nth-child(5) { grid-area: 2 / 2; }
+  .station:nth-child(6) { grid-area: 2 / 1; }
+  .station:nth-child(3)::before {
+    top: calc(100% + .25rem);
+    left: 50%;
+    width: 0;
+    height: calc(var(--row-gap) - .5rem);
+    border-top: 0;
+    border-left: 1px solid;
+  }
+  .station:nth-child(3)::after {
+    top: calc(100% + var(--row-gap) - .65rem);
+    left: calc(50% - 2.5px);
+    transform: rotate(135deg);
+  }
+  .station:is(:nth-child(4), :nth-child(5))::before { left: auto; right: calc(50% + var(--mark-edge)); }
+  .station:is(:nth-child(4), :nth-child(5))::after {
+    left: auto;
+    right: calc(150% - var(--mark-edge) - 6px);
+    transform: rotate(225deg);
+  }
+}
+
+@container (max-width: 29rem) {
+  .flow { --mark-width: 3.25rem; grid-template-columns: 1fr; padding: .625rem 1.125rem; }
+  .station {
+    grid-template-columns: var(--mark-width) 1fr;
+    grid-template-rows: auto;
+    align-items: center;
+    justify-items: start;
+    gap: 1rem;
+    padding: .45rem 0;
+    text-align: left;
+  }
+  .station span { max-width: none; }
+  .station:not(:last-child)::before {
+    top: auto;
+    bottom: -.375rem;
+    left: calc(var(--mark-width) / 2);
+    width: 0;
+    height: .875rem;
+    border-top: 0;
+    border-left: 1px solid;
+  }
+  .station:not(:last-child)::after {
+    top: auto;
+    bottom: -.375rem;
+    left: calc(var(--mark-width) / 2 - 2.5px);
+    transform: rotate(135deg);
+  }
+}
+
+@container (max-width: 26rem) {
+  .fieldColumn { width: 4.25rem; }
+  .comparison :is(td, th) { padding: .75rem .5rem; }
+  .comparison tbody td { text-wrap: pretty; }
+  .comparison .visibility td { font-size: .9375rem; }
+  .topology { padding-inline: 1.125rem; }
+  .hub { margin: 0; }
+  .hub::after { display: none; }
+  .networks { grid-template-columns: 1fr; margin: 0 0 0 2rem; }
+  .networks li {
+    grid-template-columns: .625rem auto;
+    column-gap: .7rem;
+    justify-items: start;
+    padding: .8rem 0 .25rem 1.4rem;
+    text-align: left;
+  }
+  .networks li::before, .networks li:first-child::before, .networks li:last-child::before {
+    inset: 0 auto 0 0;
+    border-top: none;
+    border-left: 1px dashed var(--trace);
+  }
+  .networks li:last-child::before { bottom: auto; height: 1.4rem; }
+  .networks li::after {
+    top: 1.4rem;
+    left: 0;
+    width: 1.4rem;
+    height: 0;
+    border-left: none;
+    border-top: 1px dashed var(--trace);
+  }
+  .terminal { margin: .3rem 0 0; }
+  .networks small { grid-column: 2; margin-top: .125rem; }
+}
+
+@container (max-width: 21rem) {
+  .comparison :is(td, th) { padding-inline: .375rem; }
+  .comparison tbody :is(td, th) { font-size: .75rem; }
+  .comparison .visibility td { font-size: .9375rem; }
+}

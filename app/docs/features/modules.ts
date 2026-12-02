@@ -1,125 +1,68 @@
 import type { FeatureGuide } from "./guide-types";
 
-export const applicationFeatures = [
+export const applicationFeatures: FeatureGuide[] = [
   {
-    id: "assets",
-    route: "/app/assets",
-    name: "Assets",
-    status: "Public balances and local drafts",
-    purpose: "Look up the public ETH balance of a connected wallet, or draft a confidential asset transfer for review.",
+    id: "gateway",
+    aliases: ["assets", "payments"],
+    route: "/dashboard/gateway",
+    icon: "network",
+    name: "ZENO Gateway",
+    status: "Local EVM route",
+    purpose: "Send a ciphertext commitment between two local networks and follow the confirmed transactions.",
     steps: [
-      "Select ETH and connect a wallet on the selected network. In Network settings, check the RPC connection. Return to Assets and select “Read public ETH balance” to retrieve the balance.",
-      "To draft an operation, choose “Transfer”, “Shield”, or “Unshield”. Enter the recipient address and amount, select “Review planned configuration”, then select “Export local draft” to download the details.",
+      "With the local deployment running, authenticate on Local source (31337) using a wallet funded on that development chain.",
+      "Choose Local destination (31338), select an encrypted message or computation, and enter your inputs. The recipient is your authenticated wallet.",
+      "Review the transaction estimate, sign the source transaction, and follow the message in Activity. For a computation, decrypt in the originating tab after the destination registers the result.",
     ],
-    note: "The balance visibility button hides the number on screen. USDG support and confidential transactions are planned.",
+    note: "The local relay operator pays destination gas. Public-chain confidential routes remain a research objective.",
   },
   {
-    id: "payments",
-    route: "/app/payments",
-    name: "Payments",
-    status: "Local drafts",
-    purpose: "Prepare a USDG payment or payment request and review who should be able to see its details.",
+    id: "contracts",
+    aliases: ["markets", "ai"],
+    route: "/dashboard/contracts",
+    icon: "docs",
+    name: "ZENO Contracts",
+    status: "Local deployments",
+    purpose: "Deploy an encrypted counter or a cross-chain receiver and inspect its onchain configuration.",
     steps: [
-      "Choose “Send Payment” or “Request Payment” and enter the destination address and amount. You can add a reference, select a saved privacy policy, and set a disclosure preference.",
-      "Select “Review planned payment” or “Review planned request”. Select “Export local draft” to download the draft as JSON.",
+      "Authenticate on Local destination with a funded development wallet. Open Templates and select a deployable contract.",
+      "Review the source and transaction estimate, sign the deployment, then verify its receipt.",
+      "Open My Contracts or the interaction view to inspect the registered address, deployment transaction, and contract state.",
     ],
-    note: "Funds stay in the wallet when you create a draft. Payment execution, invoices, payment links, and batch payments are planned.",
+    note: "The token and auction templates document proposed applications. Their deployment controls are unavailable.",
   },
-  {
-    id: "markets",
-    route: "/app/markets",
-    name: "Markets",
-    status: "Specification preview",
-    purpose: "Explore the proposed designs for sealed-bid auctions, confidential asset allocations, and private quote requests.",
-    steps: [
-      "Under Sealed-bid auctions, select “Explore auction specification”.",
-      "Choose “Commit” to read how participants would commit to a bid, “Reveal” to see how bids would be disclosed, or “Settle” to review the requirements for allocating assets.",
-    ],
-    note: "Submitting bids will require a deployed market and an integrated auction contract.",
-  },
-  {
-    id: "ai",
-    route: "/app/ai",
-    name: "Private AI",
-    status: "Research",
-    purpose: "Explore what it would take to run a model on encrypted inputs, analyze private data, or restrict an AI agent’s access.",
-    steps: [
-      "Under Workflow type, choose “Encrypted inference”, “Private analytics”, or “Confidential agent workflow”.",
-      "Read the requirements below Model / runtime. They cover topics such as encrypted input formats and agent permissions. Execution requires a compatible model and runtime.",
-    ],
-  },
-] satisfies FeatureGuide[];
+];
 
-export const developerFeatures = [
+export const developerFeatures: FeatureGuide[] = [
   {
-    id: "playground",
-    route: "/app/playground",
-    name: "Playground",
-    status: "Local simulation",
-    purpose: "Try addition, a threshold check, or a joint average with example numbers. Explore how trust and disclosure requirements affect the suggested backend. A wallet is optional.",
+    id: "sdk",
+    aliases: ["api-keys", "documentation"],
+    route: "/dashboard/sdk",
+    icon: "compute",
+    name: "ZENO SDK",
+    status: "Repository client",
+    purpose: "Integrate the same authenticated browser client used by the dashboard.",
     steps: [
-      "Choose an operation and enter example values. Set Trust requirement and Output disclosure, then read the recommendation or the explanation of any conflict.",
-      "Select “Run simulation”. If the result is hidden, select “Reveal example result”. Use “Reset example” to restore the defaults.",
-    ],
-    note: "The playground performs arithmetic in your browser using plaintext inputs. Use Compute or Proofs for a job history and receipts.",
-  },
-  {
-    id: "api-keys",
-    route: "/app/api-keys",
-    name: "API Keys",
-    status: "Planned",
-    purpose: "Check whether your application can request API access. Key creation, permission management, and usage tracking depend on the planned API service.",
-    steps: [
-      "Select “Read the integration plan” to review the proposed service and a TypeScript example of the planned SDK.",
+      "Import connectProtocolClient from @/lib/sdk/client in a browser component. Initialize it after wallet sign-in.",
+      "Use encrypt, execute, and decrypt for a direct Engine calculation.",
+      "For a separate routed payload, check gateway availability, prepare the request, sign the source transaction, and resume it to verify progress.",
     ],
   },
-  {
-    id: "documentation",
-    route: "/app/documentation",
-    name: "Documentation",
-    status: "Reference",
-    purpose: "Use the dashboard’s developer reference to find out which tools you can use today and what future integrations require.",
-    steps: [
-      "Start with “Available in this workspace” to read about policies, simulations, receipts, wallets, and network reads.",
-      "Read “Future integration boundaries” for backend requirements. Under “Proposed SDK experience”, use “Copy example” to copy the illustrative TypeScript code.",
-    ],
-    note: "The example illustrates the proposed interface for a future SDK package.",
-  },
-] satisfies FeatureGuide[];
+];
 
-export const settingsFeatures = [
+export const settingsFeatures: FeatureGuide[] = [
   {
     id: "network",
-    route: "/app/settings/network",
-    name: "Network",
-    status: "Network checks",
-    purpose: "Check which blockchain your workspace uses and whether its RPC endpoint can read public data from that network.",
+    aliases: ["security", "preferences"],
+    route: "/dashboard/settings",
+    icon: "settings",
+    name: "Wallet and networks",
+    status: "Session settings",
+    purpose: "Review your signed-in address, chain ID, session expiry, and network connections.",
     steps: [
-      "Choose a network in the workspace menu. Select “Check RPC connection” to verify the chain ID and read the latest block number. Use “Open block explorer” to inspect the network.",
-      "If the connected wallet uses a different network, select “Switch wallet network” and review the request in your wallet.",
+      "Open Settings and check the wallet address and active chain ID.",
+      "Use Check connections to refresh network availability.",
+      "Choose Disconnect Wallet to clear the active session and discard the tab’s decryption key.",
     ],
   },
-  {
-    id: "security",
-    route: "/app/settings/security",
-    name: "Security",
-    status: "Reference",
-    purpose: "See what the workspace retains in your browser and what a wallet connection or receipt integrity check establishes.",
-    steps: [
-      "Read “Inputs are ephemeral” to see how the workspace handles inputs and results during a simulation.",
-      "Read “Local storage is not encrypted” for details about saved policies, job metadata, and receipts. Open Preferences to clear those records from the current browser.",
-    ],
-  },
-  {
-    id: "preferences",
-    route: "/app/settings/preferences",
-    name: "Preferences",
-    status: "Local settings",
-    purpose: "Change the dashboard theme and manage records in the current browser. History uses Central Indonesia Time (UTC+8). Exported timestamps use UTC.",
-    steps: [
-      "Choose “Light” or “Dark” under Workspace theme.",
-      "Select “Export JSON” to download your saved policies, job metadata, and receipts. Simulation inputs and results stay in memory.",
-      "To remove local records, export anything you want to keep, select “Clear local workspace”, and confirm.",
-    ],
-  },
-] satisfies FeatureGuide[];
+];

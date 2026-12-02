@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/dashboard/ui";
-import { modules } from "@/lib/dashboard/model";
 import { SiteFooter } from "@/app/site-footer";
 import { SiteHeader, SiteProvider } from "@/app/site-interactions";
 import docs from "../documentation.module.css";
@@ -12,12 +11,12 @@ import styles from "./guide.module.css";
 
 export const metadata: Metadata = {
   title: "Dashboard feature guide | ZENO Docs",
-  description: "Learn how to use every Zeno dashboard feature, from running your first Compute simulation to inspecting receipts and checking your network.",
+  description: "Use ZENO’s developer dashboard to run encrypted arithmetic, trace local cross-chain requests, deploy contracts, and integrate the repository SDK.",
 };
 
 const groups = [
   { id: "workspace", previousId: "ruang-kerja", name: "Workspace", entries: workspaceFeatures },
-  { id: "applications", previousId: "aplikasi", name: "Applications", entries: applicationFeatures },
+  { id: "applications", previousId: "aplikasi", name: "Messaging and contracts", entries: applicationFeatures },
   { id: "developer-tools", previousId: "pengembang", name: "Developer tools", entries: developerFeatures },
   { id: "settings", previousId: "pengaturan", name: "Settings", entries: settingsFeatures },
 ];
@@ -39,11 +38,11 @@ function GuideLinks() {
 }
 
 function FeatureArticle({ feature }: { feature: FeatureGuide }) {
-  const dashboardModule = modules.find(item => (item.path ? `/app/${item.path}` : "/app") === feature.route);
   return (
     <article className={styles.feature} id={feature.id} aria-labelledby={`heading-${feature.id}`}>
+      {feature.aliases?.map(id => <span id={id} key={id} aria-hidden="true" />)}
       <header className={styles.featureTitle}>
-        <span className={styles.icon}><Icon name={dashboardModule?.icon ?? "docs"} /></span>
+        <span className={styles.icon}><Icon name={feature.icon} /></span>
         <h3 id={`heading-${feature.id}`}>{feature.name}</h3>
         <span className={styles.status}>{feature.status}</span>
       </header>
@@ -71,13 +70,13 @@ export default function FeatureGuidePage() {
                   <Link href="/docs">Docs</Link><span aria-hidden="true">/</span><span aria-current="page">Feature guide</span>
                 </nav>
                 <h1>Dashboard feature guide</h1>
-                <p className={styles.lead}>Explore each dashboard tool, follow a worked example, and see which features you can use today.</p>
+                <p className={styles.lead}>Run your first encrypted calculation, track a message across two local networks, or deploy a confidential contract template.</p>
               </div>
               <aside className={styles.example} aria-labelledby="compute-example-title">
-                <div className={styles.exampleTitle}><Icon name="compute" /><h2 id="compute-example-title">Your first Compute simulation</h2></div>
+                <div className={styles.exampleTitle}><Icon name="compute" /><h2 id="compute-example-title">Your first encrypted sum</h2></div>
                 <p className={styles.equation}>24 <span>+</span> 18 <span>=</span> <strong>42</strong></p>
-                <p>Keep the example inputs and select <b>Run simulation</b>. Choose <b>Reveal example result</b> to see the sum. You can try this without connecting a wallet.</p>
-                <Link className={styles.try} href="/app/compute">Try Compute</Link>
+                <p>Sign in, enter 24 and 18, and choose addition. Select <b>Execute Encrypted Computation</b>, then <b>Decrypt Result</b> in the same tab.</p>
+                <Link className={styles.try} href="/dashboard/engine">Open Engine</Link>
               </aside>
             </div>
             <div className={styles.layout}>
@@ -99,10 +98,10 @@ export default function FeatureGuidePage() {
                 <section className={styles.section} id="kontrol-dashboard" aria-labelledby="dashboard-controls">
                   <h2 id="dashboard-controls">Dashboard controls</h2>
                   <dl className={styles.controls}>
-                    <div><dt>Navigation and search</dt><dd>Use the sidebar to switch pages. On a phone, open the menu in the top left. Select the search icon or press <kbd>Ctrl K</kbd> or <kbd>⌘ K</kbd> to find tools and saved policies. Press <kbd>Esc</kbd> to close search.</dd></div>
-                    <div><dt>Notifications</dt><dd>Select the bell to see the status and time of recent jobs recorded in this browser.</dd></div>
-                    <div><dt>Networks and wallets</dt><dd>Choose a workspace network from the toolbar or mobile menu. Select <b>Connect wallet</b> to read the public address from an installed EVM wallet. To use the same network in your wallet, open the wallet menu and confirm the network switch.</dd></div>
-                    <div><dt>Appearance</dt><dd>Select the moon or sun icon to switch between light and dark themes. You can also set the theme in Preferences.</dd></div>
+                    <div><dt>Navigation</dt><dd>Use the sidebar or mobile menu to switch between Overview, Gateway, Engine, Contracts, SDK, and Settings.</dd></div>
+                    <div><dt>Recent activity</dt><dd>Open Overview to inspect activity associated with the authenticated wallet.</dd></div>
+                    <div><dt>Networks and wallets</dt><dd>Use the wallet network selector to change networks. Confirm the switch and authenticate on the selected chain before starting a chain-specific operation.</dd></div>
+                    <div><dt>Session expiry</dt><dd>Open Settings to see when your session expires. Sign the wallet challenge again when prompted.</dd></div>
                   </dl>
                   <a className={styles.openFeature} href="#main">Back to the top</a>
                 </section>

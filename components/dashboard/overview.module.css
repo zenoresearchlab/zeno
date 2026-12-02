@@ -120,7 +120,7 @@
 .pipeline {
   display: grid;
   flex: 1;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-content: center;
   align-items: start;
   min-height: 150px;
@@ -140,8 +140,20 @@
   justify-content: flex-start;
   align-self: start;
   min-width: 0;
-  gap: 14px;
 }
+
+.pipeline a {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 5px;
+  text-align: center;
+}
+.pipeline a:hover .stageName, .pipeline a:focus-visible .stageName { text-decoration: underline; text-underline-offset: 3px; }
+.pipeline a:focus-visible { outline: 2px solid #ffdf3b; outline-offset: 3px; }
+.componentDescription { color: #bac0ad; font-size: .75rem; line-height: 1.45; text-wrap: pretty; }
 
 .node {
   z-index: 1;
@@ -175,7 +187,7 @@
 }
 .node[data-core="true"]::before { bottom: calc(100% + 5px); }
 .node[data-core="true"]::after { top: calc(100% + 5px); }
-.stageName { color: #d9decd; text-align: center; font-size: .8125rem; line-height: 1.3; }
+.stageName { margin-top: 8px; color: #edf0e1; text-align: center; font-weight: 550; font-size: .8125rem; line-height: 1.3; }
 .wire {
   position: absolute;
   overflow: hidden;
@@ -196,12 +208,14 @@
 .readout {
   display: flex;
   gap: 12px;
-  align-items: flex-start;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
   padding: 16px clamp(17px, 1.75vw, 27px) 18px;
   border-top: 1px solid #44483a;
   background: #262920;
 }
-.signal { width: 3px; height: 28px; margin-top: 3px; flex: none; border-radius: 3px; background: #ebd65b; }
+.readout > div:first-child { flex: 1 1 220px; }
 .engine .readout h3 { margin: 0; color: #f4f6e9; font-size: .9375rem; line-height: 1.4; font-weight: 550; letter-spacing: -.01em; }
 .readout p { margin: 2px 0 0; color: #c2c7b6; font-size: .8125rem; line-height: 1.5; }
 
@@ -292,11 +306,8 @@
   .wire::after { animation: transmit .46s ease-out forwards; }
   .pipeline li:nth-child(2) .wire::after { animation-delay: .35s; }
   .pipeline li:nth-child(3) .wire::after { animation-delay: .7s; }
-  .pipeline li:nth-child(4) .wire::after { animation-delay: 1.05s; }
-  .readout > div, .node[data-core="true"] > span { animation: resolve .25s ease-out; }
 }
 @keyframes transmit { to { transform: translateX(100%); } }
-@keyframes resolve { from { opacity: .5; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 
 @container workspace-overview (max-width: 840px) {
   .layout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -314,7 +325,8 @@
   .layout { display: flex; flex-direction: column; }
   .shortcuts ul { display: block; }
   .shortcuts li:nth-child(2) { border-top: 1px solid var(--d-line); }
-  .pipeline { padding-inline: 6px; min-height: 132px; }
+  .pipeline { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 22px 10px; padding-inline: 12px; }
+  .pipeline li:nth-child(2) .wire { display: none; }
   .pipeline li { --node: 34px; }
   .stageName { font-size: .75rem; }
   .activityList li { grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 10px; }

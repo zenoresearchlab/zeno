@@ -1,0 +1,77 @@
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.details {
+  display: grid;
+  margin: 0;
+}
+.details > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 0.65fr) minmax(0, 1fr);
+  gap: 0.8rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--pc-line);
+  align-items: baseline;
+}
+.details dt {
+  color: var(--pc-muted);
+  font-size: 0.87rem;
+}
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.details code,
+.scroller code {
+  font:
+    0.83rem/1.45 ui-monospace,
+    monospace;
+}
+.scroller {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.scroller td,
+.scroller th {
+  white-space: nowrap;
+}
+.identifier {
+  display: inline-block;
+  max-inline-size: 20ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.identifier:is(:hover, :focus) {
+  max-inline-size: none;
+}
+.rowLink {
+  color: var(--pc-accent-ink);
+  border: 0;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.result {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-top: 1px solid var(--pc-line);
+  padding-top: 0.8rem;
+}
+.result strong {
+  font:
+    600 1.55rem ui-monospace,
+    monospace;
+}
+.error {
+  color: #a13d2a;
+}
+@media (max-width: 540px) {
+  .details > div {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+  }
+}

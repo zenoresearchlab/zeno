@@ -24,7 +24,7 @@ export function PolicyBuilder() {
   async function save(event: FormEvent) { event.preventDefault(); setSaving(true); try { setPolicy(await state.savePolicy(policy)); } catch (error) { state.notify(error instanceof Error ? error.message : "Policy could not be saved."); } finally { setSaving(false); } }
 
   return <>
-    <PageHeading title="Privacy engine" description="Define a workload, set its disclosure rules, and preview the proposed backend.">
+    <PageHeading title="Policy builder" description="Define a local workflow, choose its disclosure rules, and preview the proposed cryptographic operation.">
       <button type="button" className="d-button d-button-outline" onClick={() => openPolicy({ ...newPolicy(), name: "New workflow" })}>
         <Icon name="plus" />New policy
       </button>

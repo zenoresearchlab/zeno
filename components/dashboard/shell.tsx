@@ -13,7 +13,7 @@ import styles from "./shell.module.css";
 
 const navGroups = [
   { label: "Workspace", items: modules.filter(item => item.group === "Workspace") },
-  { label: "Applications", items: modules.filter(item => item.group === "Confidential Finance" || item.group === "Intelligence") },
+  { label: "Application examples", items: modules.filter(item => item.group === "Application examples") },
   { label: "Developer", items: modules.filter(item => item.group === "Developer") },
   { label: "Settings", items: modules.filter(item => item.group === "Settings") },
 ];
@@ -150,8 +150,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <button type="button" className={styles.tool} title={state.theme === "light" ? "Use dark theme" : "Use light theme"} aria-label={state.theme === "light" ? "Use dark theme" : "Use light theme"} onClick={() => state.setTheme(state.theme === "light" ? "dark" : "light")}>
             <Icon name={state.theme === "light" ? "moon" : "sun"} />
           </button>
-          <button type="button" className={styles.wallet} aria-label={state.address ? `Manage wallet ${state.address}` : "Connect wallet"} aria-haspopup="dialog" title={state.address ? "Manage wallet" : "Connect wallet"} onClick={() => wallet.current?.showModal()}>
-            <Icon name="wallet" /><span>{state.address ? short(state.address) : "Connect wallet"}</span>
+          <button type="button" className={styles.wallet} aria-label={state.address ? `Manage wallet ${state.address}` : "Wallet account"} aria-haspopup="dialog" title="Wallet account" disabled={!state.address} onClick={() => wallet.current?.showModal()}>
+            <Icon name="wallet" /><span>{state.address ? short(state.address) : "Wallet account"}</span>
           </button>
         </div>
       </header>
@@ -173,7 +173,21 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     </dialog>
     <dialog ref={search} className="d-dialog" aria-labelledby="search-title"><div className="d-dialog-header"><h2 id="search-title">Search your workspace</h2><button type="button" className="d-icon-button" aria-label="Close search" onClick={() => search.current?.close()}><Icon name="close" /></button></div><input autoFocus aria-label="Search modules and policies" placeholder="Search modules or saved policies…" value={query} onChange={event => setQuery(event.target.value)} /><div className="d-search-results">{results.map(module => <Link key={module.path} href={`/app${module.path ? `/${module.path}` : ""}`} onClick={() => search.current?.close()}><Icon name={module.icon} /><span>{module.label}<small>{module.group}</small></span>{module.status && <Badge>{module.status}</Badge>}</Link>)}{query && state.data.policies.filter(policy => policy.name.toLowerCase().includes(query.toLowerCase())).map(policy => <Link key={policy.id} href={`/app/engine#policy-${policy.id}`} onClick={() => search.current?.close()}><Icon name="engine" />{policy.name}<Badge>Policy</Badge></Link>)}{results.length === 0 && !state.data.policies.some(policy => policy.name.toLowerCase().includes(query.toLowerCase())) && <p>No matching workspace items.</p>}</div></dialog>
     <dialog ref={notifications} className="d-dialog" aria-labelledby="notifications-title"><div className="d-dialog-header"><h2 id="notifications-title">Notifications</h2><button type="button" className="d-icon-button" aria-label="Close notifications" onClick={() => notifications.current?.close()}><Icon name="close" /></button></div>{state.data.jobs.length === 0 ? <p className="d-muted">No execution notifications yet. Run a simulation to see its status here.</p> : <div className="d-notification-list">{state.data.jobs.slice(0, 15).map(job => <Link href="/app/compute" key={job.id} onClick={() => notifications.current?.close()}><Badge tone={job.status === "Completed" ? "green" : "neutral"}>{job.status}</Badge><div><strong>{job.backend} simulation</strong><small>{short(job.id)} · {dateTime(job.createdAt)} WITA</small></div></Link>)}</div>}</dialog>
-    <dialog ref={wallet} className="d-dialog" aria-labelledby="wallet-title"><div className="d-dialog-header"><h2 id="wallet-title">{state.address ? "Connected wallet" : "Connect a wallet"}</h2><button type="button" className="d-icon-button" aria-label="Close wallet menu" onClick={() => wallet.current?.close()}><Icon name="close" /></button></div>{state.address ? <><p className="d-mono d-break">{state.address}</p><dl className="d-details-list"><div><dt>Wallet chain ID</dt><dd>{state.walletChain ?? "Unchecked"}</dd></div><div><dt>Selected workspace</dt><dd>{networks[state.network].name}</dd></div><div><dt>Network match</dt><dd>{state.walletChain === networks[state.network].id ? "Verified chain ID" : "Different network"}</dd></div></dl><div className="d-actions"><button className="d-button" type="button" disabled={state.walletBusy} onClick={state.switchWallet}>Switch wallet to selected network</button><button className="d-button" type="button" onClick={() => { state.disconnect(); wallet.current?.close(); }}>Disconnect workspace</button></div><p className="d-help">Connecting supplies an address. It does not authenticate ownership or authorize any financial operation.</p></> : <><p className="d-muted">Select an installed EVM wallet. No signature, transaction, or payment is requested.</p><div className="d-wallet-options">{state.wallets.map(option => <button type="button" className="d-button" key={option.id} disabled={state.walletBusy} onClick={() => state.connect(option.id)}><Icon name="wallet" />{option.name}</button>)}{state.wallets.length === 0 && <p className="d-help">No compatible browser wallet detected. You can use the local workspace without one.</p>}</div></>}</dialog>
+    <dialog ref={wallet} className="d-dialog" aria-labelledby="wallet-title">
+      <div className="d-dialog-header">
+        <h2 id="wallet-title">Connected wallet</h2>
+        <button type="button" className="d-icon-button" aria-label="Close wallet menu" onClick={() => wallet.current?.close()}><Icon name="close" /></button>
+      </div>
+      <p className="d-mono d-break">{state.address}</p>
+      <dl className="d-details-list">
+        <div><dt>Wallet chain ID</dt><dd>{state.walletChain ?? "Checking…"}</dd></div>
+        <div><dt>Selected workspace</dt><dd>{networks[state.network].name}</dd></div>
+      </dl>
+      <div className="d-actions">
+        <button className="d-button" type="button" disabled={state.walletBusy || state.walletChain === networks[state.network].id} onClick={state.switchWallet}>Switch wallet to selected network</button>
+        <button className="d-button" type="button" disabled={state.walletBusy} onClick={() => { state.disconnect(); wallet.current?.close(); }}>Disconnect wallet</button>
+      </div>
+    </dialog>
     {state.toast && <div className="d-toast" role="status">{state.toast}<button type="button" aria-label="Dismiss notification" onClick={() => state.notify("")}><Icon name="close" /></button></div>}
   </div>;
 }

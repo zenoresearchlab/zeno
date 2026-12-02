@@ -1,7 +1,15 @@
 @import "tailwindcss";
 
 @theme inline { --color-foreground: var(--ink); }
-:root { color-scheme: light; --ink: #161713; --muted: #62645d; --yellow: #ffda00; --line: #e3e5dd; --soft: #f5f6f1; --paper: #fff; }
+:root {
+  color-scheme: light;
+  --ink: #161713; --muted: #62645d; --yellow: #ffda00; --line: #e3e5dd; --soft: #f5f6f1; --paper: #fff;
+  --zeno-canvas: #f8f8f3;
+  --zeno-graphite: #20211b;
+  --zeno-secondary: #595c53;
+  --zeno-rule: #d5d7cc;
+  --zeno-accent: #ffdf39;
+}
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 32px; }
 body { margin: 0; background: var(--paper); color: var(--ink); font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 16px; -webkit-font-smoothing: antialiased; }

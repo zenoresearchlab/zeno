@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants.js";
 
 const nextConfig: NextConfig = {
   redirects() {
@@ -7,6 +8,7 @@ const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
   },
+  serverExternalPackages: ["node-seal"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
@@ -19,4 +21,10 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default async function config(phase: string) {
+  if (phase === PHASE_PRODUCTION_BUILD) {
+    const { refreshChangelogSnapshot } = await import("./scripts/changelog-snapshot.mjs");
+    refreshChangelogSnapshot();
+  }
+  return nextConfig;
+}

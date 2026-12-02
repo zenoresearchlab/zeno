@@ -12,6 +12,7 @@
   border: 0;
   clip-path: inset(50%);
   white-space: nowrap;
+  user-select: none;
 }
 
 .aurora { display: inline-block; }
@@ -30,6 +31,17 @@
   .text[data-entered="true"] .segment {
     animation: resolve .6s cubic-bezier(.18,.75,.22,1) backwards;
   }
+  .text[data-effect="lift"] .word {
+    clip-path: inset(-.26em -.14em -.14em);
+  }
+  .text[data-effect="lift"][data-entered="true"] .segment {
+    animation-name: lift;
+    animation-duration: .75s;
+  }
+  .text[data-effect="ink"][data-entered="true"] .segment {
+    animation-name: inkIn;
+    animation-duration: .5s;
+  }
   .ink {
     animation: auroraSweep 4s ease-in-out backwards;
     transition: background-position 1s ease;
@@ -42,6 +54,16 @@
 @keyframes resolve {
   from { opacity: 0; transform: translateY(.34em) rotate(2deg); filter: blur(3px); }
   to { opacity: 1; transform: none; filter: none; }
+}
+
+@keyframes lift {
+  from { opacity: 0; transform: translateY(.92em); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes inkIn {
+  from { opacity: .45; transform: translateY(.28em); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes auroraSweep {

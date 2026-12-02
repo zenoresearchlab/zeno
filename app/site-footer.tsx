@@ -9,13 +9,14 @@ export function SiteFooter() {
     <div className={styles.footerMain}>
       <div>
         <Link className={styles.brand} href="/" aria-label="ZENO home"><ZenoLogo /></Link>
-        <p>Adaptive privacy infrastructure.</p>
+        <p>Confidential Interoperability Protocol</p>
       </div>
       <nav className={styles.footerNav} aria-label="Footer navigation">
         <Link href="/#protocol">Protocol</Link>
-        <Link href="/#technology">Technology</Link>
+        <Link href="/#technology">Architecture</Link>
         <Link href="/docs">Documentation</Link>
-        <Link href="/app/playground">Playground</Link>
+        <Link href="/changelog">Changelog</Link>
+        <Link href="/dashboard/engine">Engine</Link>
         <ContactButton>Get in touch</ContactButton>
       </nav>
     </div>

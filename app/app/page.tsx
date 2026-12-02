@@ -1,4 +1,10 @@
-import type { Metadata } from "next";
-import { Overview } from "@/components/dashboard/overview";
-export const metadata: Metadata = { title: "Overview" };
-export default function Page() { return <Overview />; }
+import { redirect } from "next/navigation";
+import { ProtectedPage } from "@/components/protocol/access";
+
+function OpenDashboard() {
+  return redirect("/dashboard");
+}
+
+export default function Page() {
+  return <ProtectedPage><OpenDashboard /></ProtectedPage>;
+}

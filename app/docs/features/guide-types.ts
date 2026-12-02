@@ -1,8 +1,8 @@
-import type { ModulePath } from "@/lib/dashboard/model";
-
 export type FeatureGuide = {
   id: string;
-  route: "/app" | `/app/${Exclude<ModulePath, "">}`;
+  aliases?: string[];
+  route: "/dashboard" | `/dashboard/${"gateway" | "engine" | "contracts" | "sdk" | "settings"}`;
+  icon: string;
   name: string;
   status: string;
   purpose: string;

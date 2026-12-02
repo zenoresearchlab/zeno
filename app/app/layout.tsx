@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { DashboardProvider } from "@/components/dashboard/provider";
-import { DashboardShell } from "@/components/dashboard/shell";
+import type { ReactNode } from "react";
+import { AccountWorkspace } from "@/components/dashboard/account-workspace";
+import { ProtocolAccess } from "@/components/protocol/access";
+import "../dashboard/console.css";
 import "./dashboard.css";
 
 export const metadata: Metadata = {
-  title: { default: "Workspace — ZENO", template: "%s — ZENO Workspace" },
-  description: "Configure privacy workflows, explore local cryptographic simulations, and inspect execution records in the ZENO workspace.",
+  title: { default: "Local tools — ZENO", template: "%s — ZENO Local Tools" },
   robots: { index: false, follow: false },
 };
 
-export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
-  return <Suspense fallback={<div className="d-loading">Loading ZENO workspace…</div>}><DashboardProvider><DashboardShell>{children}</DashboardShell></DashboardProvider></Suspense>;
+export default function WorkspaceLayout({ children }: { children: ReactNode }) {
+  const tools = (
+    <AccountWorkspace>
+      <section className="dashboard pc-legacy">{children}</section>
+    </AccountWorkspace>
+  );
+  return <ProtocolAccess signedInContent={tools}>{children}</ProtocolAccess>;
 }

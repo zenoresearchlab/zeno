@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+const title = "ZENO — Confidential Interoperability Protocol";
+const description = "ZENO is building a protocol for encrypted cross-chain messaging, computation, and programmable disclosure. Initial research focuses on Robinhood Chain.";
+
 export const metadata: Metadata = {
-  title: "ZENO — Adaptive Privacy Infrastructure",
-  description:
-    "ZENO is building programmable privacy infrastructure for confidential computation, private verification, and the next generation of Web3 and AI applications.",
+  title,
+  description,
+  category: "Cryptographic Infrastructure",
   openGraph: {
-    title: "Privacy, programmed by design.",
-    description: "Discover ZENO, an adaptive privacy infrastructure designed to bring programmable confidentiality to digital applications.",
+    title,
+    description,
     siteName: "ZENO",
     type: "website",
     locale: "en_US",
@@ -16,8 +19,8 @@ export const metadata: Metadata = {
     card: "summary",
     site: "@zenoprivate",
     creator: "@zenoprivate",
-    title: "Privacy, programmed by design.",
-    description: "Discover ZENO, an adaptive privacy infrastructure designed to bring programmable confidentiality to digital applications.",
+    title,
+    description,
   },
   icons: { icon: "/icon.svg" },
 };

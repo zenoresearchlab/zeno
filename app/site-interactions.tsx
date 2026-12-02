@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent,
 import { MotionConfig } from "motion/react";
 import { ZenoLogo } from "./zeno-logo";
 import { OfficialXLink } from "./official-x-link";
+import { GitHubLink } from "./github-link";
 import styles from "./site-chrome.module.css";
 
 const ContactContext = createContext<() => void>(() => {});
@@ -42,7 +43,7 @@ export function SiteProvider({ children }: { children: ReactNode }) {
         <form onSubmit={prepareEmail} hidden={prepared}>
           <div className="form-row"><label>Your name<input name="name" autoComplete="name" placeholder="Alex Morgan" required maxLength={100} /></label><label>Email address<input name="email" type="email" autoComplete="email" placeholder="alex@example.com" required maxLength={200} /></label></div>
           <label>I&apos;m interested in<span className="select-wrap"><select name="topic" defaultValue="Protocol architecture"><option>Protocol architecture</option><option>Developer tooling</option><option>Research collaboration</option><option>Enterprise applications</option><option>Something else</option></select></span></label>
-          <label>What are you exploring?<textarea name="message" rows={4} placeholder="Tell us about the privacy requirements of your application…" required maxLength={4000} /></label>
+          <label>What are you exploring?<textarea name="message" rows={4} placeholder="What should your application keep encrypted, and who needs to see the result?" required maxLength={4000} /></label>
           <button className="button button-dark" type="submit">Prepare my email</button><p className="form-note">Review and send from your own email app.</p>
         </form>
       </div>
@@ -52,13 +53,14 @@ export function SiteProvider({ children }: { children: ReactNode }) {
 
 const navigation = [
   { label: "Protocol", href: "/#protocol" },
-  { label: "Technology", href: "/#technology" },
-  { label: "Solutions", href: "/#solutions" },
+  { label: "Architecture", href: "/#technology" },
+  { label: "Applications", href: "/#solutions" },
   { label: "Developers", href: "/#developers" },
   { label: "Docs", href: "/docs" },
+  { label: "Changelog", href: "/changelog" },
 ];
 
-export function SiteHeader({ currentPage }: { currentPage?: "docs" }) {
+export function SiteHeader({ currentPage }: { currentPage?: "docs" | "changelog" }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -79,11 +81,12 @@ export function SiteHeader({ currentPage }: { currentPage?: "docs" }) {
   }}>
     <Link className={styles.brand} href="/" aria-label="ZENO home"><ZenoLogo /></Link>
     <nav ref={menu} id="main-navigation" className={styles.nav} data-open={mobileOpen} aria-label="Main navigation">
-      {navigation.map((link) => <Link href={link.href} key={link.label} aria-current={currentPage === "docs" && link.href === "/docs" ? "page" : undefined} onClick={() => setMobileOpen(false)}>{link.label}</Link>)}
+      {navigation.map((link) => <Link href={link.href} key={link.label} aria-current={currentPage && link.href === `/${currentPage}` ? "page" : undefined} onClick={() => setMobileOpen(false)}>{link.label}</Link>)}
     </nav>
     <div className={styles.actions}>
       <OfficialXLink className={styles.social} />
-      <Link className={styles.dashboard} href="/app" onClick={() => setMobileOpen(false)}>Open dashboard</Link>
+      <GitHubLink className={styles.github} />
+      <Link className={styles.dashboard} href="/dashboard" onClick={() => setMobileOpen(false)}>Open dashboard</Link>
       <button ref={toggle} type="button" className={styles.toggle} aria-label={mobileOpen ? "Close navigation" : "Open navigation"} aria-controls="main-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}>
         <span /><span />
       </button>

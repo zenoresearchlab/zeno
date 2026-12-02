@@ -1,13 +1,13 @@
 /* Shared workspace surfaces and controls. The application shell owns the navigation layout. */
 .dashboard {
-  --d-bg: #f7f7f2;
+  --d-bg: var(--zeno-canvas);
   --d-surface: #fff;
-  --d-text: #22241d;
-  --d-muted: #606457;
-  --d-line: #dedfd6;
+  --d-text: var(--zeno-graphite);
+  --d-muted: var(--zeno-secondary);
+  --d-line: var(--zeno-rule);
   --d-soft: #f1f2ea;
-  --d-yellow: #ffdd39;
-  --d-control: #c5c8ba;
+  --d-yellow: var(--zeno-accent);
+  --d-control: #858979;
   --d-focus: #806c00;
   --d-notice: #fcfae9;
   --d-gutter: clamp(16px, 2.5vw, 40px);
