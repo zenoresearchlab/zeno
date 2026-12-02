@@ -122,7 +122,10 @@ export async function verifiedRoute(): Promise<LocalRoute> {
     !isAddressEqual(destReceipt.contractAddress, route.destination)
   )
     throw new Error("The local test route has changed. Restart the matching test deployment.");
-  return route;
+  // Legacy manifests omit genesis and deployment block pins. Always give
+  // callers the observed identity of the installation, including after a reset.
+  return { ...route, sourceGenesis: sourceGenesis.hash, destinationGenesis: destGenesis.hash,
+    sourceBlock: sourceReceipt.blockHash, destinationBlock: destReceipt.blockHash };
 }
 
 export async function quoteTransaction(chain: LocalDomain, tx: WalletTransaction): Promise<TransactionQuote> {

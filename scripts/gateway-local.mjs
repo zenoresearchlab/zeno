@@ -8,6 +8,7 @@ import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPublicClient, createWalletClient, http } from "viem";
+import { deployLocalAssets } from "./deploy-asset-pair.mjs";
 
 const artifacts = createRequire(import.meta.url)("../lib/contracts/local-artifacts.json");
 
@@ -115,6 +116,7 @@ export async function startLocalRoute({
       sourceTx: sourceDeployment.hash,
       destinationTx: receiver.hash,
       operator: dest.account,
+      assets: await deployLocalAssets(source, dest),
     };
     return { route, source, dest, stop };
   } catch (error) {

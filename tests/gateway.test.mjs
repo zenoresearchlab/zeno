@@ -49,6 +49,13 @@ test("paired test EVMs commit, authenticate, compute and release only a confirme
     await assert.rejects(startLocalRoute(), /in use/);
     writeFileSync(process.env.ZENO_GATEWAY_MANIFEST, JSON.stringify({ ...route, sourceGenesis: zeroHash }));
     await assert.rejects(verifiedRoute(), /changed/);
+    const legacyManifest = { ...route };
+    for (const field of ["sourceGenesis", "destinationGenesis", "sourceBlock", "destinationBlock"]) delete legacyManifest[field];
+    writeFileSync(process.env.ZENO_GATEWAY_MANIFEST, JSON.stringify(legacyManifest));
+    const observed = await verifiedRoute();
+    for (const field of ["sourceGenesis", "destinationGenesis", "sourceBlock", "destinationBlock"]) {
+      assert.equal(observed[field], route[field]);
+    }
     writeFileSync(process.env.ZENO_GATEWAY_MANIFEST, JSON.stringify(route));
     const payload = await registerEncryptedPair(owner, {
       payloadId: crypto.randomUUID(),

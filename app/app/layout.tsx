@@ -6,15 +6,11 @@ import "../dashboard/console.css";
 import "./dashboard.css";
 
 export const metadata: Metadata = {
-  title: { default: "Local tools — ZENO", template: "%s — ZENO Local Tools" },
+  title: { default: "Assets — ZENO App", template: "%s — ZENO App" },
   robots: { index: false, follow: false },
 };
 
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
-  const tools = (
-    <AccountWorkspace>
-      <section className="dashboard pc-legacy">{children}</section>
-    </AccountWorkspace>
-  );
+  const tools = <AccountWorkspace>{children}</AccountWorkspace>;
   return <ProtocolAccess signedInContent={tools}>{children}</ProtocolAccess>;
 }

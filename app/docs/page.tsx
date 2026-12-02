@@ -16,11 +16,12 @@ export const metadata: Metadata = {
 
 const workspaceStatus = [
   ["Wallet access", "Implemented", "Sign a single-use challenge in the browser wallet to open an expiring session."],
+  ["ZENO Assets", "Mock USDC", "Shield, send and unshield on a verified Robinhood deployment. The two local networks also support Bridge. A trusted operator manages balance disclosure."],
   ["ZENO Engine", "Experimental BFV", "Add, subtract, or multiply two encrypted integers between 0 and 255. Decrypt the result in the originating tab."],
   ["ZENO Gateway", "Local EVM route", "With both development chains and a configured relay running, track verified source and destination events."],
   ["ZENO Contracts", "Local deployments", "Deploy and inspect the encrypted counter and cross-chain receiver on the configured local destination."],
   ["ZENO SDK", "Repository TypeScript client", "Use the same client-side encryption and authenticated endpoints as the dashboard."],
-  ["Robinhood Chain", "Research focus", "Public RPC data depends on endpoint availability. Confidential routing is available on the local development route."],
+  ["Robinhood Chain", "Independent deployments", "The App checks the selected network’s token, vault and operator configuration before enabling transactions. Mainnet gas requires real ETH."],
   ["ZK proofs and MPC", "Research", "Proof verification and distributed decryption are design objectives."],
 ];
 
@@ -40,7 +41,7 @@ export default function Documentation() {
               </div>
               <div className={styles.quickLinks}>
                 <Link className={styles.guideLink} href="/docs/features">Dashboard feature guide</Link>
-                <Link href="/dashboard/engine">Open Engine</Link>
+                <Link href="/app">Open ZENO App</Link>
               </div>
             </header>
             <div className={styles.layout}>
@@ -49,6 +50,7 @@ export default function Documentation() {
                 <section id="overview">
                   <h2>Confidential interoperability.</h2>
                   <p>ZENO is building a Confidential Interoperability Protocol for applications that exchange protected information across blockchain networks. The developer workspace connects client-side encryption, a BFV evaluator, and a pair of local EVM endpoints.</p>
+                  <p><Link href="/app">ZENO App</Link> connects confidential mock USDC to a custody vault on the selected network. Each Robinhood deployment uses its own token and balance ledger. The local pair also supports confidential bridging. <Link href="/dashboard">ZENO Console</Link> gives developers access to the underlying Engine, Gateway, Contracts and SDK.</p>
                   <p>Robinhood Chain is the initial research focus. For example, a financial application on one network could request a calculation over an encrypted position and let a designated recipient on another network read only the permitted result.</p>
                   <div className={styles.note}>
                     <strong>What you can try today</strong>

@@ -6,6 +6,7 @@ import type { EngineExecution, EngineHistory, EngineOperation } from "../engine/
 import { protocolJson } from "../gateway/client";
 import type { Address, Deployment, GatewaySnapshot, Hex, Message, TransactionQuote } from "../gateway/types";
 import type { EthereumProvider } from "../dashboard/network";
+import { assetClient } from "./assets";
 
 type GatewayResponse = { message: Message } & Partial<TransactionQuote>;
 type Session = { address: Address; chainId: number; expiresAt: number };
@@ -19,6 +20,7 @@ export async function connectProtocolClient() {
   });
   return {
     session,
+    assets: assetClient,
     encrypt: (a: number, b: number, operation: EngineOperation) => prepareEncryptedInputs(session.address, a, b, operation),
     execute: executePreparedInputs,
     decrypt: (execution: EngineExecution) => decryptExecution(session.address, execution),

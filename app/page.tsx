@@ -140,7 +140,8 @@ export default function Home() {
 
             <section className={styles.section} id="solutions" aria-labelledby="solutions-title">
               <SectionHeading id="solutions-title" label="What becomes possible" title="Confidential applications, beyond a single chain.">
-                <p>These are potential uses for developers building on the protocol. Each starts with a question about who needs to learn which result.</p>
+                <p>ZENO Assets is the first application on the protocol. Manage confidential mock USDC and choose who can read a transfer amount.</p>
+                <Link className={styles.textLink} href="/app">Explore ZENO Assets</Link>
               </SectionHeading>
               <div className={styles.applications}>
                 {applications.map(item => <article key={item.title}><h3>{item.title}</h3><p>{item.text}</p></article>)}
@@ -185,7 +186,7 @@ export default function Home() {
                 <p>Explore the workspace and the protocol design for confidential communication and computation across blockchains.</p>
               </div>
               <div className={styles.actions}>
-                <Link className={`${styles.button} ${styles.dark}`} href="/dashboard">Explore ZENO</Link>
+                <Link className={`${styles.button} ${styles.dark}`} href="/app">Open ZENO App</Link>
                 <Link className={`${styles.button} ${styles.outline}`} href="/docs">Read Documentation</Link>
               </div>
             </section>

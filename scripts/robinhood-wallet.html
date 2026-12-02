@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Approve deployment · ZENO</title>
+    <link rel="stylesheet" href="./wallet.css" />
+    <script type="module" src="./wallet.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <header>ZENO<span>.</span></header>
+      <article>
+        <h1>Deploy ZENO Assets</h1>
+        <p>
+          One wallet transaction installs a faucet token and its confidential asset contract. The deployment
+          uses ETH for gas.
+        </p>
+        <dl>
+          <dt>Network</dt>
+          <dd id="network"></dd>
+          <dt>Deployment wallet</dt>
+          <dd id="sender"></dd>
+          <dt>Settlement operator</dt>
+          <dd id="operator"></dd>
+          <dt>Estimated gas</dt>
+          <dd id="gas"></dd>
+          <dt>Estimated fee ceiling</dt>
+          <dd id="fee"></dd>
+          <dt>Wallet gas balance at review</dt>
+          <dd id="funding"></dd>
+        </dl>
+        <details>
+          <summary>Deployment data hash</summary>
+          <code id="digest"></code>
+        </details>
+        <label id="choose" hidden>Wallet<select id="wallet"></select></label
+        ><button id="confirm" disabled>Review in wallet</button>
+        <p role="status" id="status">Loading deployment…</p>
+        <section id="result" hidden>
+          <h2>Submitted transaction</h2>
+          <code id="hash"></code>
+          <h2>Resume verification if the CLI closes</h2>
+          <code id="record"></code>
+        </section>
+      </article>
+    </main>
+  </body>
+</html>

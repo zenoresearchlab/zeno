@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 const groups = [
   { id: "workspace", previousId: "ruang-kerja", name: "Workspace", entries: workspaceFeatures },
-  { id: "applications", previousId: "aplikasi", name: "Messaging and contracts", entries: applicationFeatures },
+  { id: "applications", previousId: "aplikasi", name: "Assets, messaging and contracts", entries: applicationFeatures },
   { id: "developer-tools", previousId: "pengembang", name: "Developer tools", entries: developerFeatures },
   { id: "settings", previousId: "pengaturan", name: "Settings", entries: settingsFeatures },
 ];
@@ -70,7 +70,7 @@ export default function FeatureGuidePage() {
                   <Link href="/docs">Docs</Link><span aria-hidden="true">/</span><span aria-current="page">Feature guide</span>
                 </nav>
                 <h1>Dashboard feature guide</h1>
-                <p className={styles.lead}>Run your first encrypted calculation, track a message across two local networks, or deploy a confidential contract template.</p>
+                <p className={styles.lead}>Manage confidential mock USDC in ZENO App. Use ZENO Console to run an encrypted calculation, trace a cross-chain message, or inspect a contract.</p>
               </div>
               <aside className={styles.example} aria-labelledby="compute-example-title">
                 <div className={styles.exampleTitle}><Icon name="compute" /><h2 id="compute-example-title">Your first encrypted sum</h2></div>

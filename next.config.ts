@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
     agentFeedback: true,
   },
   serverExternalPackages: ["node-seal"],
+  // Wallet sessions, KMS keys and onchain manifests are provisioned per host.
+  outputFileTracingExcludes: { "/*": ["./.zeno/**/*"] },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

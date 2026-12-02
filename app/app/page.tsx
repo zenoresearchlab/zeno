@@ -1,10 +1,6 @@
-import { redirect } from "next/navigation";
+import { AssetsWorkspace } from "@/components/assets/asset-workspace";
 import { ProtectedPage } from "@/components/protocol/access";
 
-function OpenDashboard() {
-  return redirect("/dashboard");
-}
-
 export default function Page() {
-  return <ProtectedPage><OpenDashboard /></ProtectedPage>;
+  return <ProtectedPage><AssetsWorkspace /></ProtectedPage>;
 }

@@ -2,10 +2,10 @@ import type { SEALLibrary } from "node-seal/implementation/seal";
 import type { Context } from "node-seal/implementation/context";
 import { inputValue, type EngineOperation } from "./types";
 
-export function createBfvContext(seal: SEALLibrary) {
+export function createBfvContext(seal: SEALLibrary, plainModulusBits: 20 | 38 = 20) {
   const parameters = seal.EncryptionParameters(seal.SchemeType.bfv);
   const coefficients = seal.CoeffModulus.BFVDefault(4096, seal.SecurityLevel.tc128);
-  const modulus = seal.PlainModulus.Batching(4096, 20);
+  const modulus = seal.PlainModulus.Batching(4096, plainModulusBits);
   try {
     parameters.setPolyModulusDegree(4096);
     parameters.setCoeffModulus(coefficients);

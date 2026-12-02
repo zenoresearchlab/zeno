@@ -31,7 +31,7 @@ export const foundations = [
 ];
 
 export const applications = [
-  { title: "Confidential Assets", text: "An issuer could coordinate holdings across two networks. Each holder could see their own balance while the issuer reconciles an encrypted total." },
+  { title: "ZENO Assets", text: "Shield mock USDC, send a confidential amount, and redeem the underlying test token on a verified Robinhood deployment. The paired development chains also support bridging." },
   { title: "Confidential Finance", text: "A lending application could check whether collateral on one chain meets a borrowing limit on another, revealing only the eligibility decision." },
   { title: "Confidential Markets", text: "An auction could collect encrypted bids from several networks, then release the clearing price while individual bids remain sealed." },
   { title: "Confidential RWA", text: "A fund issuing tokenized real-world assets could give its auditor access to ownership records across networks while investors see only their own positions." },

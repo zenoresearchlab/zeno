@@ -17,6 +17,13 @@ const links = [
   { label: "Contracts", path: "/dashboard/contracts", icon: "receipts" },
   { label: "SDK", path: "/dashboard/sdk", icon: "compute" },
 ];
+const assetLinks = [
+  { label: "Assets", path: "/app", icon: "assets" },
+  { label: "Activity", path: "/app/activity", icon: "receipts" },
+];
+function inAssets(path: string) {
+  return path === "/app" || path === "/app/assets" || path === "/app/activity";
+}
 
 const ConsoleContext = createContext<{
   networks: ProtocolNetwork[];
@@ -33,22 +40,26 @@ export function useConsole() {
 
 function Navigation({ close }: { close?: () => void }) {
   const pathname = usePathname();
+  const app = inAssets(pathname);
   const wallet = useProtocolWallet();
   const link = (entry: typeof links[number]) => (
     <Link key={entry.path} href={entry.path} className="pc-nav-link" title={entry.label}
-      aria-label={entry.label} aria-current={entry.path === pathname ? "page" : undefined} onClick={close}>
+      aria-label={entry.label} aria-current={entry.path === pathname || (pathname === "/app/assets" && entry.path === "/app") ? "page" : undefined} onClick={close}>
       <Icon name={entry.icon} /><span>{entry.label}</span>
     </Link>
   );
   return <>
     <Link href="/" className="pc-brand" aria-label="ZENO home"><ZenoLogo /><i aria-hidden="true" /></Link>
     <nav aria-label="Workspace navigation" className="pc-groups">
-      <div><p>Workspace</p>{link(links[0])}</div>
-      <div><p>Protocol</p>{links.slice(1).map(link)}</div>
+      {app ? <div><p>ZENO App</p>{assetLinks.map(link)}</div> : <>
+        <div><p>Workspace</p>{link(links[0])}</div>
+        <div><p>Protocol</p>{links.slice(1).map(link)}</div>
+      </>}
+      <div><p>Switch workspace</p>{link(app ? { label: "ZENO Console", path: "/dashboard", icon: "compute" } : { label: "ZENO App", path: "/app", icon: "assets" })}</div>
       <div><p>Resources</p>{link({ label: "Documentation", path: "/docs", icon: "docs" })}<GitHubLink className="pc-nav-link" /></div>
     </nav>
     <div className="pc-side-bottom">
-      {link({ label: "Settings", path: "/dashboard/settings", icon: "settings" })}
+      {!app && link({ label: "Settings", path: "/dashboard/settings", icon: "settings" })}
       <button className="pc-nav-link" title="Disconnect Wallet" aria-label="Disconnect Wallet" onClick={() => {close?.(); void wallet.disconnect();}}>
         <Icon name="wallet" /><span>Disconnect Wallet</span>
       </button>
@@ -80,9 +91,11 @@ export function ProtocolShell({ networks, children }: { networks: ProtocolNetwor
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision(n => n + 1), []);
-  const title = links.find(item => item.path === pathname)?.label ?? (pathname.startsWith("/app/") ? "Local tools" : "Settings");
+  const app = inAssets(pathname);
+  const title = app ? (pathname === "/app/activity" ? "Activity" : "Assets") : links.find(item => item.path === pathname)?.label ?? (pathname.startsWith("/app/") ? "Local tools" : "Settings");
 
   useEffect(() => {
+    if (app) return;
     const controller = new AbortController();
     async function load() {
       try {
@@ -100,7 +113,7 @@ export function ProtocolShell({ networks, children }: { networks: ProtocolNetwor
     void load();
     const timer = window.setInterval(() => { if (!document.hidden) void load(); }, 30_000);
     return () => { controller.abort(); clearInterval(timer); };
-  }, [wallet.session.address, wallet.session.chainId, pathname, revision]);
+  }, [wallet.session.address, wallet.session.chainId, pathname, revision, app]);
 
   useEffect(() => {
     function dismiss(event: PointerEvent) {
@@ -136,9 +149,9 @@ export function ProtocolShell({ networks, children }: { networks: ProtocolNetwor
         <header className="pc-topbar">
           <button className="pc-icon-button pc-desktop-toggle" type="button" aria-expanded={!collapsed} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setCollapsed(!collapsed)}><Icon name="menu" /></button>
           <button className="pc-icon-button pc-mobile-toggle" type="button" aria-label="Open navigation" onClick={() => drawer.current?.showModal()}><Icon name="menu" /></button>
-          <div className="pc-breadcrumb"><Link href="/dashboard">Workspace</Link><span>/</span><strong>{title}</strong></div>
+          <div className="pc-breadcrumb"><Link href={app ? "/app" : "/dashboard"}>{app ? "ZENO App" : "ZENO Console"}</Link><span>/</span><strong>{title}</strong></div>
           <div className="pc-account-tools">
-            <span className="pc-connection" data-ready={overview?.gateway.available || false}>{overview ? (overview.gateway.available ? "Gateway ready" : "Gateway offline") : (error ? "Status unavailable" : "Checking services")}</span>
+            {!app && <span className="pc-connection" data-ready={overview?.gateway.available || false}>{overview ? (overview.gateway.available ? "Gateway ready" : "Gateway offline") : (error ? "Status unavailable" : "Checking services")}</span>}
             <label className="pc-network-select"><Icon name="network" /><select aria-label="Active network" value={wallet.session.chainId} disabled={wallet.busy || !wallet.provider}
               onChange={event => void wallet.switchNetwork(Number(event.target.value))}>
               {networks.map(n => <option key={n.id} value={n.id}>{n.name}</option>)}

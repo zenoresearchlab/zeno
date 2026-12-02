@@ -13,7 +13,20 @@ npm ci
 npm run dev
 ```
 
-Open [the dashboard](http://localhost:3000/dashboard) and select **Connect Wallet**. Choose your EVM wallet in Privy, then sign ZENO’s one-time login message. Direct Engine computations work with an authenticated wallet even when the local relay is offline. The landing page, developer documentation and changelog are public. The previous `/app` entry leads to the new dashboard.
+Open [ZENO App](http://localhost:3000/app) to use confidential assets, or [ZENO Console](http://localhost:3000/dashboard) to inspect the protocol. Use **Connect Wallet** and sign the one-time wallet message. Both applications share the Privy connection, session and network configuration. The landing page, documentation and changelog remain public.
+
+## Try ZENO Assets
+
+ZENO Assets supports Shield, confidential Send, and Unshield for a six-decimal faucet token on a verified standalone Robinhood Mainnet (4663) or Testnet (46630) installation. The local two-chain deployment also supports Bridge. Users pay ETH for mainnet wallet transactions. The asset itself is mock USDC. [Set up Robinhood Chain](docs/robinhood-deployment.md)
+
+Start the two local Foundry chains with `npm run gateway:local`, then run `ZENO_LOCAL_CHAINS=1 npm run dev` in another terminal. For already-running local nodes with an older manifest, use `ZENO_LOCAL_CHAINS=1 npm run assets:attach` once. The attacher verifies the existing nodes before adding the asset endpoints. Start `ZENO_LOCAL_CHAINS=1 npm run assets:relay` in a third terminal to continue settlement after closing the browser.
+
+1. Open **ZENO App → Assets**, connect on **Local source** (31337), and select **Get local mock USDC**. A wallet can claim 1,000 six-decimal test tokens once. Provide local gas as described below.
+2. Choose **Shield**, review the amount and gas estimate, approve the exact token allowance, then confirm the deposit. **Reveal balance** opens the current wallet’s confidential balance.
+3. Use **Send** for another wallet on the same chain, or **Bridge** to credit a wallet on the paired chain (31338). Activity distinguishes the confirmed source debit, assets in transit and the confirmed destination credit.
+4. To redeem, bridge back to 31337 and choose **Unshield**. Deposits and redemptions reveal the amount onchain. **Activity** lets a sender grant and revoke time-limited access to one completed transfer amount.
+
+Each deployment pins its own faucet token and encrypted ledger. Confidential balances and transfer amounts use encrypted accounting and a trusted key service. Swap is planned. [Implementation and acceptance report](docs/confidential-assets.md) · [Key custody and disclosure](docs/assets-kms.md) · [Settlement recovery](docs/asset-recovery.md)
 
 ## Try an entire cross-chain request
 
@@ -78,8 +91,11 @@ The local relay uses the disposable destination node’s unlocked development ac
 ```sh
 npm run lint
 npx --no-install tsc --noEmit
+npm run contracts:compile
 npm test
 npm run test:gateway
+npm run test:assets
+npm run test:robinhood
 npm run build
 ```
 

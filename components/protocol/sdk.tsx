@@ -6,6 +6,18 @@ import { repositoryUrl } from "@/lib/github-repository";
 import project from "@/package.json";
 
 const samples = {
+  "Confidential assets": `const client = await connectProtocolClient();
+const assets = client.assets;
+const state = await assets.snapshot();
+const preview = await assets.prepare(state, {
+  kind: "send", amount: "2.5", recipient: recipientAddress
+});
+// Show the recipient and fee before the user confirms.
+if (preview.quote && userConfirmed) {
+  const tx = await assets.sign(provider, state, preview.quote, "request", preview.operation);
+  const receipt = await assets.resume(preview.operation.id, tx);
+  // Resume the same ID to continue pending settlement.
+}`,
   "Encrypted arithmetic": `const client = await connectProtocolClient();
 const payload = await client.encrypt(17, 25, "add");
 const job = await client.execute(payload.payloadId);
@@ -59,6 +71,11 @@ const api = [
   ["resume(messageId, submittedTx?)", "Reconcile confirmed chain events and continue the same request. Pass the wallet’s transaction hash to track a pending submission."],
   ["contracts() / inspectContract(address, parameter?)", "List verified deployments owned by the wallet and read supported contract state."],
   ["history() / decrypt(execution)", "Read execution history and decrypt an authorized result using its original tab-local BFV key."],
+  ["assets.snapshot() / assets.reveal()", "Read public balances, verified deployment and activity. Explicitly request the signed-in wallet’s confidential balance."],
+  ["assets.prepare(state, intent) / assets.quote(id)", "Prepare a mock asset operation on the connected deployment, or reopen its fee and exact allowance quote. Confidential amounts are sealed before submission."],
+  ["assets.sign(provider, state, quote, stage, operation, reviewedAmount?) / assets.resume(id, hash?)", "Sign a reviewed transaction on the verified network. Pass the displayed amount for approvals, deposits and redemptions. Reconcile the same operation through final settlement."],
+  ["assets.operatorQuote(id) / assets.signSettlement(provider, state, quote, operation)", "In wallet settlement mode, the authenticated Robinhood operator reviews one finalized source request, its vault and maximum gas fee, then confirms the encrypted balance transition in the wallet."],
+  ["assets.grant(id, reader, purpose, expiresAt) / assets.details(id) / assets.revoke(id, reader)", "Authorize one wallet to read a specific operation amount until expiry. Revoke future access by specifying the same operation and wallet."],
 ];
 
 export function SdkPanel() {

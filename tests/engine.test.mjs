@@ -8,7 +8,7 @@ import initialize from "node-seal";
 registerHooks({
   resolve(specifier, context, next) {
     if (
-      /\/lib\/(engine|gateway)\//.test(context.parentURL ?? "") &&
+      /\/lib\/(engine|gateway|protocol)\//.test(context.parentURL ?? "") &&
       specifier.startsWith(".") &&
       !/\.\w+$/.test(specifier)
     ) {

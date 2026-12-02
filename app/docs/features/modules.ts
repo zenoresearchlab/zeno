@@ -2,8 +2,23 @@ import type { FeatureGuide } from "./guide-types";
 
 export const applicationFeatures: FeatureGuide[] = [
   {
+    id: "assets",
+    route: "/app",
+    icon: "assets",
+    name: "ZENO Assets",
+    status: "Mock USDC",
+    purpose: "Manage confidential mock USDC on a verified Robinhood deployment or the paired local networks. The App and Console share your wallet session.",
+    steps: [
+      "Select a network with a verified deployment. On Robinhood Mainnet, each wallet transaction costs real ETH. Use test ETH on Robinhood Testnet.",
+      "Claim mock USDC, approve the exact public allowance and confirm Shield. Choose Reveal balance, Send to another address, or Unshield on the same Robinhood network.",
+      "Open Activity for transaction hashes and settlement status. Public settlement waits for chain finality. The local two-chain deployment also supports Bridge. Bring assets back to Local source before unshielding there.",
+      "When wallet settlement is configured, the operator signs in on the same Robinhood network and opens Operator settlements in Assets or Activity. Review the request ID, vault and maximum fee, then confirm in the wallet. The explorer link tracks settlement until network finality.",
+    ],
+    note: "Amounts entering or leaving public custody are visible onchain. Addresses and route metadata remain visible. The development operator controls the asset decryption service.",
+  },
+  {
     id: "gateway",
-    aliases: ["assets", "payments"],
+    aliases: ["payments"],
     route: "/dashboard/gateway",
     icon: "network",
     name: "ZENO Gateway",
