@@ -10,10 +10,12 @@ Use Node.js 24 with native SQLite support and an EVM wallet that supports signin
 
 ```sh
 npm ci
-npm run dev
+npm run dev:testnet
 ```
 
 Open [ZENO App](http://localhost:3000/app) to use confidential assets, or [ZENO Console](http://localhost:3000/dashboard) to inspect the protocol. Use **Connect Wallet** and sign the one-time wallet message. Both applications share the Privy connection, session and network configuration. The landing page, documentation and changelog remain public.
+
+The testnet launcher selects Robinhood Testnet (46630). Use **Testnet** or **Mainnet** in the dashboard header to switch your wallet and sign in on that network. Start `npm run assets:relay:testnet` in another terminal to index the testnet installation. Shield, Send and Unshield unlock once its deployment is verified and the operator is ready. [Run the testnet trial](docs/robinhood-deployment.md#try-the-dashboard-on-testnet)
 
 ## Try ZENO Assets
 

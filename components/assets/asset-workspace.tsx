@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/dashboard/ui";
 import { useProtocolWallet, walletError } from "@/components/wallet/wallet-access";
-import { assetClient, isSettlementOperator } from "@/lib/sdk/assets";
+import { networks } from "@/lib/dashboard/network";
+import { assetClient, canCancelAssetRequest, isSettlementOperator } from "@/lib/sdk/assets";
 import type { AssetOperation, AssetSnapshot, PreparedAsset } from "@/lib/assets/types";
 import type { Hex, TransactionQuote } from "@/lib/gateway/types";
 import { ActivityRows, OperationDetail, SharedDisclosure } from "./asset-activity";
@@ -177,7 +178,8 @@ function AccountAssets({ activity }: { activity: boolean }) {
   }
   async function confirmExtra() {
     if (!extra || !provider || !state) throw new Error("Reconnect the wallet before signing.");
-    const hash = await assetClient.sign(provider, state, extra.quote, extra.stage, extra.op);
+    const operation = state.operations.find((item) => item.id === extra.op?.id) ?? extra.op;
+    const hash = await assetClient.sign(provider, state, extra.quote, extra.stage, operation);
     setLastTx(hash);
     setExtra(null);
     setFeedback("Waiting for the transaction receipt…");
@@ -208,6 +210,7 @@ function AccountAssets({ activity }: { activity: boolean }) {
   const shownRecords = activity ? filtered : records.slice(0, 5);
   const displayNetwork = networkName(session.chainId);
   const gasNotice = publicGasNotice(session.chainId);
+  const publicNetwork = Object.values(networks).find((network) => network.id === session.chainId);
 
   return (
     <div className={styles.workspace}>
@@ -243,7 +246,15 @@ function AccountAssets({ activity }: { activity: boolean }) {
       {state && !state.available && (
         <p className="pc-notice">
           {state.reason || "The asset deployment is unavailable on this network."}{" "}
-          <Link href="/docs/features#assets">Asset setup guide</Link>
+          {records.some((op) => canCancelAssetRequest(state, op)) ? (
+            activity ? (
+              "Open a pending request below to review cancellation."
+            ) : (
+              <Link href="/app/activity">Review pending requests in Activity</Link>
+            )
+          ) : (
+            <Link href="/docs/features#assets">Asset setup guide</Link>
+          )}
         </p>
       )}
       {(feedback || error) && (
@@ -341,13 +352,29 @@ function AccountAssets({ activity }: { activity: boolean }) {
                 <div>
                   <dt>Account</dt>
                   <dd>
-                    <code>{session.address}</code>
+                    {publicNetwork ? (
+                      <a className={styles.hashLink} href={publicNetwork.explorer + "/address/" + session.address} target="_blank" rel="noreferrer">
+                        <code>{session.address}</code>
+                      </a>
+                    ) : (
+                      <code>{session.address}</code>
+                    )}
                   </dd>
                 </div>
                 <div>
                   <dt>Network</dt>
                   <dd>{displayNetwork}</dd>
                 </div>
+                {publicNetwork?.testnet && (
+                  <div>
+                    <dt>Gas</dt>
+                    <dd>
+                      <a href="https://faucet.testnet.chain.robinhood.com/" target="_blank" rel="noreferrer">
+                        Get test ETH ↗
+                      </a>
+                    </dd>
+                  </div>
+                )}
                 <div>
                   <dt>Public balance</dt>
                   <dd>{state?.publicUnits != null ? displayUnits(state.publicUnits) + " mock USDC" : "—"}</dd>

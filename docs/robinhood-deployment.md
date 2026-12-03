@@ -12,6 +12,15 @@ Use Node.js 24 with project dependencies installed. The CLI reads exported envir
 export NODE_OPTIONS='--network-family-autoselection-attempt-timeout=3000 --dns-result-order=ipv4first'
 ```
 
+## Try the dashboard on testnet
+
+1. Request test ETH for the deployment wallet on Robinhood Testnet (46630). The same address can act as settlement operator. Each user wallet also needs test ETH to submit requests. [Robinhood faucet](https://faucet.testnet.chain.robinhood.com/)
+2. Set `DEPLOYER_ADDRESS` and `OPERATOR_ADDRESS` to the public addresses you chose. Run `npm run assets:robinhood -- wallet --chain 46630 --sender "$DEPLOYER_ADDRESS" --operator "$OPERATOR_ADDRESS"`. Review the installer in your wallet. Leave the CLI open to register the finalized deployment.
+3. Start `npm run dev:testnet` and `npm run assets:relay:testnet` in separate terminals. The testnet launcher uses wallet-approved settlements, allows test wallets to participate, and defaults to a per-settlement cap of 0.0001 test ETH. To limit participants or change the cap, export `ZENO_ASSET_ALLOWED_WALLETS` or `ZENO_ASSET_OPERATOR_TX_BUDGET_WEI` in both shells. The ledger and key directory default to the testnet profile.
+4. Open **ZENO App → Assets**, select **Testnet**, and claim mock USDC. Shield a small amount. Confirm its settlement from the operator wallet under **Activity**. Send part to a second test wallet, then unshield there. Each operation has a source transaction and a settlement transaction to check in the testnet explorer.
+
+The dashboard header switches the wallet network and requests a fresh sign-in message for that chain. During this trial, Mainnet offers wallet and network inspection. Switching back to Testnet restores the testnet portfolio and requests.
+
 ## Review and install with a wallet
 
 First set `DEPLOYER_ADDRESS` and `OPERATOR_ADDRESS` in your shell to the two chosen public addresses. Change `4663` to `46630` in these commands to target testnet. Run the read-only estimator:
@@ -57,6 +66,8 @@ Select `ZENO_ASSET_NETWORK=robinhood-mainnet` or `robinhood-testnet` and use the
 **File mode.** Set `ZENO_ASSET_OPERATOR_MODE=file` for unattended settlement. Configure `ZENO_ASSET_OPERATOR_KEY_FILE` as an owner-only server file containing the matching operator’s private key. Configure `ZENO_ASSET_OPERATOR_DAY_BUDGET_WEI` for the total daily service gas limit. A dedicated funded operator wallet helps keep its relay nonce and sponsor budget independent of other transactions. The allowlist and both fee limits apply when the service sponsors a settlement.
 
 Start the website and `npm run assets:relay` with these settings. Open **ZENO App** on the configured network. Source requests and balance updates appear as confirmed after the corresponding L2 blocks reach finality.
+
+If settlement pauses after a Shield deposit, open **Activity** with the depositing wallet on the source network. Select the pending request, choose **Review cancellation**, and confirm the gas fee in your wallet. A successful cancellation returns the full pending deposit in mock USDC, even if the operator is out of gas or your wallet has lost sponsorship. Activity shows the cancellation transaction once it reaches finality.
 
 The KMS can read amounts during admission and state refresh. Confidential sends hide the amount from public calldata but expose participating accounts. Deposits and redemptions disclose the public token amount. The contract pins the faucet token by runtime code and cannot escrow a valuable third-party ERC-20. An operator outage can delay settlement; the sender may cancel a pending request on the source contract, including a deposited, uncredited shield. [Asset key management](assets-kms.md)
 

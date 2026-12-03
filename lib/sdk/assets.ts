@@ -49,6 +49,17 @@ export function isSettlementOperator(state: AssetSnapshot | null) {
   );
 }
 
+export function canCancelAssetRequest(state: AssetSnapshot | null, op: AssetOperation) {
+  return (
+    !!state?.deployment &&
+    op.chain === state.chain &&
+    isAddressEqual(op.owner, state.wallet) &&
+    !!op.sourceTx &&
+    !op.settlementTx &&
+    (op.status === "pending" || op.status === "failed")
+  );
+}
+
 async function checkActiveWallet(provider: EthereumProvider, wallet: Address, chainId: number) {
   const [accounts, chain] = await Promise.all([
     provider.request({ method: "eth_accounts" }),
@@ -204,7 +215,7 @@ export const assetClient = {
     const canonical = profile?.canonicalChain === state.chain;
     const target = tokenCall ? state.token : canonical ? state.canonical : state.satellite;
     if (
-      !state.available ||
+      (!state.available && stage !== "cancel") ||
       !target ||
       !profile ||
       (state.canonicalChain !== undefined && state.canonicalChain !== profile.canonicalChain) ||
@@ -231,8 +242,13 @@ export const assetClient = {
     ) {
       throw new Error("Unexpected token allowance.");
     }
-    if (decoded.functionName === "cancel" && decoded.args[0] !== op?.id)
-      throw new Error("Unexpected cancellation request.");
+    if (decoded.functionName === "cancel") {
+      if (!op || !canCancelAssetRequest(state, op))
+        throw new Error("Select a confirmed request that still awaits settlement on this network.");
+      const expected = encodeFunctionData({ abi: walletAbi, functionName: "cancel", args: [op.id] });
+      if (transaction.data.toLowerCase() !== expected.toLowerCase())
+        throw new Error("Unexpected cancellation request.");
+    }
     if (decoded.functionName === "request") {
       const [kind, recipient, nonce, cipher, publicUnits] = decoded.args;
       if (

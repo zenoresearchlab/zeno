@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getAddress, isAddressEqual } from "viem";
 import { dateTime, Icon } from "@/components/dashboard/ui";
 import { useProtocolWallet } from "@/components/wallet/wallet-access";
-import { assetClient } from "@/lib/sdk/assets";
+import { assetClient, canCancelAssetRequest } from "@/lib/sdk/assets";
 import type { AssetOperation, AssetSnapshot, PreparedAsset } from "@/lib/assets/types";
 import type { Hex, TransactionQuote } from "@/lib/gateway/types";
 import { displayUnits, networkName, operationNames, TransactionRef } from "./asset-common";
@@ -209,7 +209,7 @@ export function OperationDetail({
         )}
         {op.settlementTx && (
           <div>
-            <dt>Source settlement</dt>
+            <dt>{op.status === "cancelled" ? "Cancellation transaction" : "Source settlement"}</dt>
             <dd>
               <TransactionRef chain={op.chain} value={op.settlementTx} />
             </dd>
@@ -260,7 +260,7 @@ export function OperationDetail({
             Check settlement
           </button>
         )}
-        {isOwnerOnSource && op.sourceTx && (op.status === "pending" || op.status === "failed") && (
+        {canCancelAssetRequest(state, op) && (
           <button
             className={styles.textButton}
             disabled={busy}

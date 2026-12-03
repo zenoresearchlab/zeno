@@ -37,6 +37,8 @@ const op = {
 const abi = parseAbi([
   "function approve(address spender,uint256 value)",
   "function request(uint8 action,address recipient,bytes32 nonce,bytes32 cipher,uint256 publicAmount)",
+  "function cancel(bytes32 id)",
+  "function faucet()",
 ]);
 function quote(name, args, to) {
   return {
@@ -79,6 +81,49 @@ test("asset SDK reconstructs the original domain and encrypted reference before 
   assert.equal(wallet.submitted.length, 0);
   await assetClient.sign(wallet, state, reviewed, "request", op, "2.500001");
   assert.deepEqual(wallet.submitted, [{ ...reviewed.transaction, chainId: toHex(state.chain) }]);
+});
+
+test("paused settlement permits only an owner's reviewed cancellation on a verified source deployment", async () => {
+  const paused = { ...state, deployment: bytes32(8), available: false };
+  const pending = { ...op, status: "pending", sourceTx: bytes32(10), settlementTx: null };
+  const wallet = signer();
+  const cancellation = quote("cancel", [pending.id], state.canonical);
+  const sign = (snapshot, review, request) => assetClient.sign(wallet, snapshot, review, "cancel", request);
+  for (const change of [
+    { owner: addr(19) },
+    { chain: 4663 },
+    { sourceTx: null },
+    { settlementTx: bytes32(12) },
+    { status: "awaiting wallet" },
+    { status: "completed" },
+    { status: "cancelled" },
+  ]) {
+    await assert.rejects(sign(paused, cancellation, { ...pending, ...change }));
+  }
+  await assert.rejects(sign({ ...paused, deployment: null }, cancellation, pending));
+  await assert.rejects(sign(paused, quote("cancel", [bytes32(19)], state.canonical), pending));
+  for (const change of [
+    { to: state.token },
+    { from: addr(19) },
+    { value: "0x1" },
+    { data: cancellation.transaction.data + "00" },
+  ]) {
+    const modified = { ...cancellation, transaction: { ...cancellation.transaction, ...change } };
+    await assert.rejects(sign(paused, modified, pending));
+  }
+  await assert.rejects(assetClient.sign(signer(4663), paused, cancellation, "cancel", pending));
+  for (const [stage, args, to] of [
+    ["faucet", [], state.token],
+    ["approve", [state.canonical, units], state.token],
+    ["request", [0, state.wallet, nonce, cipher, units], state.canonical],
+  ]) {
+    await assert.rejects(assetClient.sign(wallet, paused, quote(stage, args, to), stage, op, "2.500001"));
+  }
+  assert.equal(wallet.submitted.length, 0);
+  for (const status of ["pending", "failed"]) {
+    assert.equal(await sign(paused, cancellation, { ...pending, status }), bytes32(7));
+  }
+  assert.equal(wallet.submitted.length, 2);
 });
 
 for (const chain of [4663, 46630]) {

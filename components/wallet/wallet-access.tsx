@@ -51,22 +51,25 @@ export function walletError(error: unknown) {
 export async function signWorkspaceWallet(
   wallet: Wallet,
   networks: ProtocolNetwork[],
-  switchTo: number | null,
+  switchTo: number,
   setStatus: (status: string) => void,
+  expectedAddress = wallet.address,
 ) {
-  if (switchTo !== null) {
-    if (!networks.some(network => network.id === switchTo)) throw new Error("Choose a supported network.");
+  if (!networks.some(network => network.id === switchTo)) throw new Error("Choose a supported network.");
+  let provider = await wallet.getEthereumProvider();
+  let account = await identity(provider);
+  if (account.address.toLowerCase() !== expectedAddress.toLowerCase())
+    throw new Error("The wallet account has changed. Choose it again in Privy.");
+  if (account.chainId !== switchTo) {
     setStatus("Switching network…");
     await wallet.switchChain(switchTo);
+    provider = await wallet.getEthereumProvider();
+    account = await identity(provider);
   }
-
-  const provider = await wallet.getEthereumProvider();
-  const account = await identity(provider);
-  if (account.address.toLowerCase() !== wallet.address.toLowerCase()) {
+  if (account.address.toLowerCase() !== expectedAddress.toLowerCase()) {
     throw new Error("The wallet account has changed. Choose it again in Privy.");
   }
-  if (!networks.some(network => network.id === account.chainId)) return false;
-  if (switchTo !== null && switchTo !== account.chainId) throw new Error("The wallet has not switched networks.");
+  if (switchTo !== account.chainId) throw new Error("The wallet has not switched networks.");
 
   const { message } = await post<{ message: string }>("challenge", account);
   setStatus("Awaiting signature…");
@@ -80,7 +83,6 @@ export async function signWorkspaceWallet(
   }
   rememberWallet(wallet);
   broadcastSessionChange();
-  return true;
 }
 
 export function revokeWorkspaceSession(session: WalletSession) {

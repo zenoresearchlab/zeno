@@ -92,6 +92,9 @@ export function ProtocolShell({ networks, children }: { networks: ProtocolNetwor
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision(n => n + 1), []);
   const app = inAssets(pathname);
+  const localNetworks = networks.filter(n => n.local);
+  const localActive = localNetworks.some(n => n.id === wallet.session.chainId);
+  const switchDisabled = wallet.busy || !wallet.provider;
   const title = app ? (pathname === "/app/activity" ? "Activity" : "Assets") : links.find(item => item.path === pathname)?.label ?? (pathname.startsWith("/app/") ? "Local tools" : "Settings");
 
   useEffect(() => {
@@ -152,13 +155,19 @@ export function ProtocolShell({ networks, children }: { networks: ProtocolNetwor
           <div className="pc-breadcrumb"><Link href={app ? "/app" : "/dashboard"}>{app ? "ZENO App" : "ZENO Console"}</Link><span>/</span><strong>{title}</strong></div>
           <div className="pc-account-tools">
             {!app && <span className="pc-connection" data-ready={overview?.gateway.available || false}>{overview ? (overview.gateway.available ? "Gateway ready" : "Gateway offline") : (error ? "Status unavailable" : "Checking services")}</span>}
-            <label className="pc-network-select"><Icon name="network" /><select aria-label="Active network" value={wallet.session.chainId} disabled={wallet.busy || !wallet.provider}
+            {localActive ? <label className="pc-network-select"><Icon name="network" /><select aria-label="Active network" value={wallet.session.chainId} disabled={switchDisabled}
               onChange={event => void wallet.switchNetwork(Number(event.target.value))}>
               {networks.map(n => <option key={n.id} value={n.id}>{n.name}</option>)}
-            </select></label>
+            </select></label> : <div className="pc-network-switch" role="group" aria-label="Robinhood wallet network">
+              {networks.filter(n => !n.local).map(n => <button key={n.id} type="button"
+                aria-pressed={wallet.session.chainId === n.id} disabled={switchDisabled}
+                onClick={() => void wallet.switchNetwork(n.id)}>{n.testnet ? "Testnet" : "Mainnet"}</button>)}
+            </div>}
             <details ref={account} className="pc-account">
               <summary aria-label="Wallet account"><Icon name="wallet" /> <span>{short(wallet.session.address)}</span></summary>
               <div><code>{wallet.session.address}</code><Link href="/dashboard/settings" onClick={() => account.current?.removeAttribute("open")}>Settings</Link>
+                {!localActive && localNetworks.map(n => <button key={n.id} type="button" disabled={switchDisabled}
+                  onClick={() => { account.current?.removeAttribute("open"); void wallet.switchNetwork(n.id); }}>Switch to {n.name.toLowerCase()}</button>)}
                 <button onClick={() => void wallet.disconnect()}>Disconnect Wallet</button></div>
             </details>
           </div>

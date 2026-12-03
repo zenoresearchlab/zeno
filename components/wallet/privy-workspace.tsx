@@ -8,6 +8,7 @@ import {
 } from "@privy-io/react-auth";
 import type { WalletSession } from "@/lib/auth/session";
 import type { ProtocolNetwork } from "@/lib/protocol/networks";
+import { Icon } from "@/components/dashboard/ui";
 import { signWorkspaceWallet, walletError } from "./wallet-access";
 import { EntryFrame } from "./entry-frame";
 import { AuthenticatedWallet } from "./privy-session";
@@ -21,22 +22,17 @@ function WalletEntry({ networks }: { networks: ProtocolNetwork[] }) {
   const [opening, startTransition] = useTransition();
   const [chosen, setChosen] = useState<BaseConnectedEthereumWallet | null>(null);
   const [network, setNetwork] = useState(networks[0].id);
-  const [unsupported, setUnsupported] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const signing = useRef(false);
 
-  async function sign(wallet: BaseConnectedEthereumWallet, switchTo: number | null = null) {
+  async function sign(wallet: BaseConnectedEthereumWallet) {
     if (signing.current) return;
     signing.current = true;
     setError("");
     setStatus("Checking wallet…");
     try {
-      if (!await signWorkspaceWallet(wallet, networks, switchTo, setStatus)) {
-        setUnsupported(true);
-        setError("Choose a supported network to sign in.");
-        return;
-      }
+      await signWorkspaceWallet(wallet, networks, network, setStatus);
       setStatus("Opening workspace…");
       startTransition(() => router.refresh());
     } catch (cause) {
@@ -51,7 +47,6 @@ function WalletEntry({ networks }: { networks: ProtocolNetwork[] }) {
     onSuccess: ({ wallet }) => {
       if (wallet.type !== "ethereum") { setError("Select an Ethereum-compatible wallet."); return; }
       setChosen(wallet);
-      setUnsupported(false);
       void sign(wallet);
     },
     onError: () => setError("Wallet connection was interrupted. You can try again."),
@@ -62,20 +57,38 @@ function WalletEntry({ networks }: { networks: ProtocolNetwork[] }) {
     connectWallet({ walletChainType: "ethereum-only", description: "Choose a wallet for your ZENO workspace." });
   }
 
-  return <EntryFrame><div className={styles.actions}>
-    {chosen && <p className={styles.note}>{chosen.meta.name} · {chosen.address.slice(0, 6)}…{chosen.address.slice(-4)}</p>}
-    {unsupported && <label>Supported network<select value={network} disabled={!!status || opening} onChange={event => setNetwork(Number(event.target.value))}>
-      {networks.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-    </select></label>}
-    <button type="button" className={styles.primary} disabled={!!status || opening || !ready}
-      onClick={() => chosen ? void sign(chosen, unsupported ? network : null) : chooseWallet()}>
-      {status || (opening ? "Opening workspace…" : "") || (chosen ? (unsupported ? "Switch network & sign in" : "Sign in with wallet") : "Connect Wallet")}
-    </button>
-    {chosen && <button type="button" className={styles.alternative} disabled={!!status || opening} onClick={chooseWallet}>Choose another wallet</button>}
-    <p className={styles.note}>Connect with Privy, then sign a one-time message to open your workspace.</p>
-    {error && <p className={styles.error} role="alert">{error}</p>}
-    <span className={styles.srOnly} role="status">{status}</span>
-  </div></EntryFrame>;
+  const selectedNetwork = networks.find(item => item.id === network) ?? networks[0];
+  const busy = !!status || opening;
+  return (
+    <EntryFrame network={selectedNetwork}>
+      <div className={styles.actions}>
+        <label className={styles.networkField}>
+          Network
+          <span className={styles.selectWrap}>
+            <Icon name="network" className={styles.networkIcon} />
+            <select value={network} disabled={busy} onChange={event => setNetwork(Number(event.target.value))}>
+              {networks.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+            <Icon name="chevron" className={styles.chevron} />
+          </span>
+        </label>
+        {chosen && (
+          <div className={styles.selectedWallet}>
+            <span>{chosen.meta.name} · {chosen.address.slice(0, 6)}…{chosen.address.slice(-4)}</span>
+            <button type="button" disabled={busy} onClick={chooseWallet}>Choose another wallet</button>
+          </div>
+        )}
+        <button type="button" className={styles.primary} disabled={busy || !ready} aria-busy={busy}
+          onClick={() => chosen ? void sign(chosen) : chooseWallet()}>
+          <Icon name="wallet" />
+          {status || (opening ? "Opening workspace…" : "") || (chosen ? "Sign in with wallet" : "Connect Wallet")}
+        </button>
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        <p className={styles.note}><Icon name="security" /> Sign in with Privy using a gas-free signature.</p>
+        <span className={styles.srOnly} role="status">{status}</span>
+      </div>
+    </EntryFrame>
+  );
 }
 
 type WorkspaceProps = { session: WalletSession | null; networks: ProtocolNetwork[]; children: ReactNode };

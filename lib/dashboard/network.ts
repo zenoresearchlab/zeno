@@ -1,7 +1,7 @@
 // Source: https://docs.robinhood.com/chain/connecting/
 export const networks = {
   testnet: { id: 46630, hex: "0xb626", name: "Robinhood Testnet", rpc: "https://rpc.testnet.chain.robinhood.com", explorer: "https://explorer.testnet.chain.robinhood.com", testnet: true },
-  mainnet: { id: 4663, hex: "0x1237", name: "Robinhood Chain", rpc: "https://rpc.mainnet.chain.robinhood.com", explorer: "https://robinhoodchain.blockscout.com", testnet: false },
+  mainnet: { id: 4663, hex: "0x1237", name: "Robinhood Mainnet", rpc: "https://rpc.mainnet.chain.robinhood.com", explorer: "https://robinhoodchain.blockscout.com", testnet: false },
 } as const;
 export type NetworkKey = keyof typeof networks;
 export type RpcStatus = { state: "unchecked" | "checking" | "available" | "unavailable"; block: string | null; checkedAt: string | null; error?: string };

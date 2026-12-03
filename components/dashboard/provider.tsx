@@ -36,6 +36,7 @@ function createAccountStore(owner: string) {
 
 type AuthenticatedAccount = {
   session: { address: string; chainId: number };
+  provider: unknown;
   busy: boolean;
   disconnect(): Promise<void>;
   switchNetwork(id: number): Promise<void>;
@@ -78,7 +79,7 @@ export function DashboardProvider({ children, wallet }: { children: ReactNode; w
   const themeKey = `zeno.dashboard.theme.${address.toLowerCase()}`;
   const [{ subscribe, readSnapshot, commit }] = useState(() => createAccountStore(address));
   const data = useSyncExternalStore(subscribe, readSnapshot, () => emptyWorkspace);
-  const [network, updateNetwork] = useState<NetworkKey>(walletChain === networks.mainnet.id ? "mainnet" : "testnet");
+  const network: NetworkKey = walletChain === networks.mainnet.id ? "mainnet" : "testnet";
   const [rpc, setRpc] = useState<RpcStatus>(initialRpc);
   const [theme, updateTheme] = useState<Theme>("light");
   const [results, setResults] = useState<Record<string, string>>({});
@@ -109,7 +110,7 @@ export function DashboardProvider({ children, wallet }: { children: ReactNode; w
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(""), 6000); return () => clearTimeout(timer); }, [toast]);
   useEffect(() => { const active = controllers.current; return () => { active.forEach(controller => controller.abort()); }; }, []);
 
-  function setNetwork(value: NetworkKey) { rpcController.current?.abort(); ++rpcVersion.current; setRpc(initialRpc); updateNetwork(value); }
+  function setNetwork(value: NetworkKey) { void wallet.switchNetwork(networks[value].id); }
   function setTheme(value: Theme) { updateTheme(value); try { localStorage.setItem(themeKey, value); } catch { notify("Theme changed for this session; browser storage is unavailable."); } }
   function disconnect() { void wallet.disconnect(); }
   async function switchWallet() { await wallet.switchNetwork(networks[network].id); }
@@ -165,5 +166,5 @@ export function DashboardProvider({ children, wallet }: { children: ReactNode; w
   function cancelJob(id: string) { controllers.current.get(id)?.abort(); }
   function clearData() { controllers.current.forEach(controller => controller.abort()); commit(() => ({ version: 1, policies: [], jobs: [], receipts: [] })); setResults({}); notify("Local workspace records cleared."); }
 
-  return <WorkspaceContext.Provider value={{ data, network, setNetwork, rpc, refreshRpc, theme, setTheme, address, walletChain, walletBusy: wallet.busy, disconnect, switchWallet, savePolicy, deletePolicy, startJob, cancelJob, saveDraft, results, toast, notify, clearData }}>{children}</WorkspaceContext.Provider>;
+  return <WorkspaceContext.Provider value={{ data, network, setNetwork, rpc, refreshRpc, theme, setTheme, address, walletChain, walletBusy: wallet.busy || !wallet.provider, disconnect, switchWallet, savePolicy, deletePolicy, startJob, cancelJob, saveDraft, results, toast, notify, clearData }}>{children}</WorkspaceContext.Provider>;
 }

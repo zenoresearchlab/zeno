@@ -31,11 +31,13 @@ import { rehearsalRpc } from "./robinhood-transport-fixture.mjs";
 const factory = createRequire(import.meta.url)(
   "../lib/contracts/robinhood-asset-artifacts.json",
 ).RobinhoodAssetDeployment;
-const chain = 4663;
+const profile = process.env.ZENO_ASSET_NETWORK === "robinhood-testnet" ? "robinhood-testnet" : "robinhood-mainnet";
+const chain = profile === "robinhood-testnet" ? 46630 : 4663;
+const otherChain = chain === 46630 ? 4663 : 46630;
 
 // The real wallet/session store, KMS, gateway, Solidity deployments and SDK are
 // exercised on a loopback EVM. The adapter lets the test advance L2 finality.
-test("Robinhood mainnet profile settles encrypted faucet assets end to end", async (t) => {
+test(profile + " settles encrypted faucet assets end to end", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "zeno-rh-ledger-"));
   const node = await startRobinhoodEvm(chain);
   const rpc = await rehearsalRpc(node, chain);
@@ -45,7 +47,7 @@ test("Robinhood mainnet profile settles encrypted faucet assets end to end", asy
     bob = privateKeyToAccount(generatePrivateKey());
   try {
     Object.assign(process.env, {
-      ZENO_ASSET_NETWORK: "robinhood-mainnet",
+      ZENO_ASSET_NETWORK: profile,
       ZENO_ROBINHOOD_RPC_URL: rpc.url,
       ZENO_ROBINHOOD_ASSET_MANIFEST: join(dir, "manifest.json"),
       ZENO_DB_PATH: join(dir, "ledger.sqlite"),
@@ -78,14 +80,14 @@ test("Robinhood mainnet profile settles encrypted faucet assets end to end", asy
       installed,
     );
     assert.ok(isAddressEqual(installed.token, token) && isAddressEqual(installed.endpoint, endpoint));
-    async function login(wallet) {
+    async function login(wallet, activeChain = chain) {
       const db = prepareWalletStore(assetDb()),
         origin = "http://localhost:3123";
-      const challenge = issueChallenge(db, wallet.address, chain, origin, [chain]);
+      const challenge = issueChallenge(db, wallet.address, activeChain, origin, [chain, otherChain]);
       const signature = await wallet.signMessage({ message: challenge.message });
-      const { token } = await authenticate(db, challenge.token, signature, origin, [chain]);
+      const { token } = await authenticate(db, challenge.token, signature, origin, [chain, otherChain]);
       const session = readWalletSession(db, token);
-      assert.ok(session && isAddressEqual(session.address, wallet.address) && session.chainId === chain);
+      assert.ok(session && isAddressEqual(session.address, wallet.address) && session.chainId === activeChain);
       return { wallet, token, session };
     }
     const A = await login(alice),
@@ -278,6 +280,87 @@ test("Robinhood mainnet profile settles encrypted faucet assets end to end", asy
           }),
         );
         for (const actor of actors) assert.equal((await snapshot(actor)).chain, chain);
+      });
+    }
+    await t.test("switching the same wallet to the other chain isolates its asset activity and signing", async () => {
+      const active = await snapshot(A);
+      assert.ok(active.operations.length > 0);
+      const switched = await login(alice, otherChain);
+      const inactive = await snapshot(switched);
+      assert.equal(inactive.chain, otherChain);
+      assert.equal(inactive.available, false);
+      assert.equal(inactive.deployment, null);
+      assert.equal(inactive.canonical, null);
+      assert.deepEqual(inactive.operations, []);
+      await assert.rejects(act(switched, { action: "faucet" }), /configured asset network/);
+      await assert.rejects(act(switched, { action: "resume", id: active.operations[0].id }), /configured asset network/);
+      const returned = await login(alice);
+      assert.deepEqual((await snapshot(returned)).operations, active.operations);
+    });
+    for (const outage of ["no operator gas", "sponsorship withdrawn"]) {
+      await t.test("owner recovers a pending Shield with " + outage, async () => {
+        process.env.ZENO_ASSET_OPERATOR_MODE = "wallet";
+        const operatorGas = await node.client.getBalance({ address: operator.address });
+        const allowlist = process.env.ZENO_ASSET_ALLOWED_WALLETS;
+        const state = await snapshot(A);
+        assert.equal(state.available, true, state.reason);
+        if (state.canClaim) await sign(A, state, await act(A, { action: "faucet" }), "faucet");
+        const units = 750_001n;
+        const readBalances = () =>
+          Promise.all([publicBalance(alice.address), publicBalance(endpoint), backing(), balance(A)]);
+        const balancesBefore = await readBalances();
+        const { operation, approval } = await act(A, {
+          action: "prepare",
+          kind: "shield",
+          publicUnits: String(units),
+          recipient: alice.address,
+          nonce: toHex(crypto.getRandomValues(new Uint8Array(32))),
+        });
+        if (approval) await sign(A, state, approval, "approve", operation, units);
+        const { quote } = await act(A, { action: "quote", id: operation.id });
+        const source = await sign(A, state, quote, "request", operation, units);
+        const pending = await act(A, {
+          action: "resume",
+          id: operation.id,
+          submittedTx: source.transactionHash,
+        });
+        assert.equal(pending.status, "pending");
+        const [ownerBefore, vaultBefore] = balancesBefore;
+        assert.equal(await publicBalance(alice.address), ownerBefore - units);
+        assert.equal(await publicBalance(endpoint), vaultBefore + units);
+        try {
+          if (outage === "no operator gas") {
+            await node.client.request({ method: "anvil_setBalance", params: [operator.address, "0x0"] });
+          } else {
+            process.env.ZENO_ASSET_ALLOWED_WALLETS = [operator.address, bob.address].join(",");
+          }
+          const paused = await snapshot(A);
+          assert.equal(paused.available, false);
+          const tracked = paused.operations.find((item) => item.id === operation.id);
+          assert.equal(tracked?.sourceTx, source.transactionHash);
+          await assert.rejects(act(B, { action: "cancel", id: operation.id }), /originating wallet/);
+          await assert.rejects(sdk.prepare(paused, { kind: "shield", amount: "1" }));
+
+          const cancel = await act(A, { action: "cancel", id: operation.id });
+          const refund = await sign(A, paused, cancel, "cancel", tracked);
+          rpc.setFinalized(refund.blockNumber - 1n);
+          const waiting = await act(A, { action: "resume", id: operation.id });
+          assert.equal(waiting.status, "pending");
+          assert.equal(waiting.settlementTx, null);
+          rpc.setFinalized(refund.blockNumber);
+          const cancelled = await act(A, { action: "resume", id: operation.id });
+          assert.equal(cancelled.status, "cancelled");
+          assert.equal(cancelled.settlementTx, refund.transactionHash);
+          const recorded = (await snapshot(A)).operations.find((op) => op.id === operation.id);
+          assert.equal(recorded?.status, "cancelled");
+          assert.equal(recorded.settlementTx, refund.transactionHash);
+          assert.deepEqual(await readBalances(), balancesBefore);
+        } finally {
+          rpc.setFinalized(null);
+          if (outage === "no operator gas")
+            await node.client.request({ method: "anvil_setBalance", params: [operator.address, toHex(operatorGas)] });
+          process.env.ZENO_ASSET_ALLOWED_WALLETS = allowlist;
+        }
       });
     }
   } finally {
