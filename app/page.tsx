@@ -8,6 +8,7 @@ import { ComputationComparison, NetworkTopology, ProtocolFlow } from "./confiden
 import { DeveloperExample } from "./developer-example";
 import { EngineModel } from "./engine-model";
 import { GitHubLink } from "./github-link";
+import { HeroContractAddress } from "./hero-contract-address";
 import { HeroWord } from "./hero-word";
 import { applications, capabilities, foundations, stages } from "./landing-content";
 import { LandingParallax } from "./landing-parallax";
@@ -56,6 +57,7 @@ export default function Home() {
                   <a className={`${styles.button} ${styles.primary}`} href="#protocol">Explore Protocol</a>
                   <Link className={`${styles.button} ${styles.outline}`} href="/docs">Documentation</Link>
                 </div>
+                <HeroContractAddress />
                 <p className={styles.support}>The first public ecosystem for ZENO Assets is <span className={styles.chainName}>Robinhood Chain.</span></p>
               </div>
               <EngineModel />

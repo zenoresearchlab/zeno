@@ -75,7 +75,7 @@ function RecentActivity({ jobs }: { jobs: Job[] }) {
         <li key={job.id}>
           <span className={styles.activityIcon}><Icon name={job.backend === "ZKP" ? "proofs" : "compute"} /></span>
           <div className={styles.jobName}><strong>{operationNames[job.operation]}</strong><span title={job.id}>{job.backend} · {short(job.id)}</span></div>
-          <time dateTime={job.createdAt}>{dateTime(job.createdAt)} WITA</time>
+          <time dateTime={job.createdAt}>{dateTime(job.createdAt)} UTC+08:00</time>
           <JobStatus job={job} />
         </li>
       ))}

@@ -14,7 +14,7 @@ type ExecutionRecordsProps = (
 export function ExecutionRecords({ kind, records, selectedId, inspectorId, onInspect }: ExecutionRecordsProps) {
   const isReceipt = kind === "receipts";
   const typeLabel = isReceipt ? "Receipt" : "Job";
-  const timeLabel = isReceipt ? "Executed · WITA" : "Created · WITA";
+  const timeLabel = isReceipt ? "Executed · UTC+08:00" : "Created · UTC+08:00";
   const action = isReceipt ? "View details" : "Inspect job";
 
   return (

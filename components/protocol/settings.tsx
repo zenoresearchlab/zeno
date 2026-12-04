@@ -14,7 +14,7 @@ export function ProtocolSettings() {
     <section className="pc-panel"><h2>Authenticated session</h2><dl className="pc-facts">
       <div><dt>Wallet</dt><dd><code>{session.address}</code></dd></div>
       <div><dt>Chain ID</dt><dd>{session.chainId}</dd></div>
-      <div><dt>Expires</dt><dd><time dateTime={expiresAt}>{dateTime(expiresAt)} WITA</time></dd></div>
+      <div><dt>Expires</dt><dd><time dateTime={expiresAt}>{dateTime(expiresAt)} UTC+08:00</time></dd></div>
     </dl><button className="pc-button" onClick={() => void disconnect()}>Disconnect Wallet</button></section>
     <section className="pc-panel"><h2>Network connections</h2><NetworkConnectivity /><button className="pc-button" onClick={refresh}>Check connections</button></section>
     <p className="pc-muted"><Link href="/docs/security#actors">Protocol trust assumptions</Link> · <Link href="/docs/features">Dashboard feature guide</Link></p>

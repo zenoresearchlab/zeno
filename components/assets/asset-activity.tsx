@@ -44,7 +44,7 @@ export function ActivityRows({
             </span>
             <span className={styles.recordMeta}>
               <span data-status={op.status}>{op.status}</span>
-              <small>{dateTime(op.updatedAt)} WITA</small>
+              <small>{dateTime(op.updatedAt)} UTC+08:00</small>
             </span>
             <span aria-hidden="true">↗</span>
           </button>

@@ -193,6 +193,13 @@
 .dark:hover { background: #393b30; }
 .button:active { transform: translateY(1px); }
 
+.contractAddress { margin: 18px 0 0; }
+.contractAddress dt { color: var(--secondary); font-size: .8125rem; }
+.contractAddress dd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; width: fit-content; max-width: 100%; margin: 0; }
+.contractAddress code { min-width: 0; overflow-wrap: anywhere; font: .8125rem/1.5 var(--mono); user-select: all; }
+.contractAddress button { min-height: 32px; padding: 0 4px; font-size: .8125rem; font-weight: 550; text-decoration: underline; text-underline-offset: 3px; }
+.contractAddress [role="status"] { grid-column: 1 / -1; color: var(--secondary); font-size: .8125rem; }
+
 .support {
   margin-top: 18px;
   color: var(--secondary);

@@ -53,7 +53,7 @@ The sandbox also denied loopback port allocation on the initial chain-test runs.
 
 ## Public testnet readiness
 
-On 4 December 2026 at 14:23 WITA, one read-only preflight observed both directions. The registry and live calls agreed on the EIDs. The endpoints recognized the remote EID and both default message libraries had deployed code and differed from the configured blocked library. Earlier individual provider requests were inconclusive; the utility represents an RPC failure as unknown. [LayerZero deployment registry](https://metadata.layerzero-api.com/v1/metadata) · [LayerZero endpoint and library configuration](https://docs.layerzero.network/v2/deployments/deployed-contracts)
+On 4 December 2026 at 14:23 Central Indonesia Time (UTC+08:00), one read-only preflight observed both directions. The registry and live calls agreed on the EIDs. The endpoints recognized the remote EID and both default message libraries had deployed code and differed from the configured blocked library. Earlier individual provider requests were inconclusive; the utility represents an RPC failure as unknown. [LayerZero deployment registry](https://metadata.layerzero-api.com/v1/metadata) · [LayerZero endpoint and library configuration](https://docs.layerzero.network/v2/deployments/deployed-contracts)
 
 | Local endpoint | EVM chain ID | Endpoint ID | Remote EID | Finalized block checked |
 | --- | ---: | ---: | ---: | ---: |
