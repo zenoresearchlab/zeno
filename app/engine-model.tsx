@@ -6,9 +6,9 @@ import type { mountEngineScene } from "./engine-scene";
 import inspector from "./engine-model.module.css";
 
 const stages = [
-  { kind: "input", name: "Encrypt", station: "Source client", description: "Your browser encrypts two amounts. The source transaction records a commitment to those ciphertexts." },
-  { kind: "policy", name: "Compute", station: "ZENO Engine", description: "After the destination accepts the request, ZENO Engine adds the amounts while both inputs and their sum stay encrypted." },
-  { kind: "output", name: "Disclose", station: "Recipient", description: "Once the destination records the result digest, the signing wallet can retrieve the encrypted sum. Its browser tab decrypts it to 42 in this example." },
+  { kind: "input", name: "Encrypt", station: "Source client", description: "Your browser encrypts 17 and 25. On the local Gateway route, your wallet signs a transaction that records a commitment to the encrypted inputs." },
+  { kind: "policy", name: "Compute", station: "ZENO Engine", description: "After the destination receiver accepts the request, the Engine adds the two encrypted inputs off-chain and returns an encrypted sum." },
+  { kind: "output", name: "Decrypt", station: "Original tab", description: "Once the receiver records the result digest, the sending wallet can retrieve the encrypted sum. The original browser tab holds the key and decrypts the result to 42." },
 ] as const;
 
 export function EngineModel() {
@@ -80,7 +80,7 @@ export function EngineModel() {
         {!ready && <EngineDrawing activeLayer={stage.kind} />}
         <canvas ref={canvas} className={inspector.canvas} data-ready={ready}
           role="img" aria-hidden={!ready} tabIndex={ready ? 0 : -1}
-          aria-label="A source client, the encrypted evaluator, and the recipient form the three stations in this illustration. Drag or use the arrow keys to rotate. Press Home to reset the view."
+          aria-label="The browser encrypts the inputs, the Engine adds them, and the original tab decrypts the result. Drag or use the arrow keys to rotate. Press Home to reset the view."
           title="Drag to rotate" />
         <div className={inspector.markers} aria-hidden="true">
           {stages.map(entry => (

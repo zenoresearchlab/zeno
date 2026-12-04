@@ -1,4 +1,6 @@
 node_modules/
+/public/sdk-example/
+/zenoresearchlab-sdk-*.tgz
 .next/
 *.tsbuildinfo
 .zeno/

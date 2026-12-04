@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { changelogSnapshot } from "@/lib/changelog-snapshot";
+import { splitCommitMessage } from "@/lib/commit-message.mjs";
 import { repositoryName, repositoryUrl, type ActivityKind, type ChangeEntry, type ChangelogResponse } from "@/lib/github-repository";
 
 const api = `https://api.github.com/repos/${repositoryName}`;
@@ -25,7 +26,9 @@ function commitSha(value: string | null) {
   return value && /^[0-9a-f]{40}$/i.test(value) && !/^0+$/.test(value) ? value : null;
 }
 
-function activityEntry(activity: Activity, titles: Map<string, string>): ChangeEntry {
+type CommitMessage = Pick<ChangeEntry, "title" | "description">;
+
+function activityEntry(activity: Activity, messages: Map<string, CommitMessage>): ChangeEntry {
   const kind = activity.activity_type;
   if (!Object.hasOwn(activityTitles, kind) || !Number.isFinite(Date.parse(activity.timestamp))) {
     throw new Error("Unrecognized GitHub activity");
@@ -34,12 +37,13 @@ function activityEntry(activity: Activity, titles: Map<string, string>): ChangeE
   const after = commitSha(activity.after);
   const sha = after ?? before;
   const branch = activity.ref.replace(/^refs\/heads\//, "");
-  const tipTitle = after ? titles.get(after) : undefined;
+  const tip = after ? messages.get(after) : undefined;
   let url = sha ? `${repositoryUrl}/commit/${sha}` : `${repositoryUrl}/activity`;
   if (before && after && before !== after) url = `${repositoryUrl}/compare/${before}..${after}`;
   return {
     id: String(activity.id), kind, ref: branch, occurredAt: activity.timestamp, sha, url,
-    title: tipTitle || `${activityTitles[kind]} · ${branch}`,
+    title: tip?.title || `${activityTitles[kind]} · ${branch}`,
+    description: kind === "branch_creation" || kind === "branch_deletion" ? undefined : tip?.description,
   };
 }
 
@@ -76,29 +80,33 @@ async function load(): Promise<Result> {
   }
 
   const activities: Activity[] = await response.json();
-  // One batch supplies commit subjects for the default branch. Other branches
+  // One batch supplies commit messages for the default branch. Other branches
   // still have their full push ranges, including multi-commit and force pushes.
-  const titles = new Map<string, string>();
+  const messages = new Map<string, CommitMessage>();
   for (const entry of changelogSnapshot) {
-    if (entry.sha) titles.set(entry.sha, entry.title);
+    if (entry.sha) messages.set(entry.sha, entry);
   }
+  // Only reuse an activity ETag after the accompanying commit lookup succeeds.
+  // Otherwise a 304 would keep an incomplete message even after GitHub recovers.
+  let etag = activities.length ? null : response.headers.get("etag");
   if (activities.length && response.headers.get("x-ratelimit-remaining") !== "0") {
     headers.delete("If-None-Match");
     try {
       const commits = await fetch(`${api}/commits?per_page=60`, options);
       if (commits.ok) {
         const rows: { sha: string; commit: { message: string } }[] = await commits.json();
-        for (const row of rows) titles.set(row.sha, row.commit.message.split(/\r?\n/, 1)[0]);
+        for (const row of rows) messages.set(row.sha, splitCommitMessage(row.commit.message));
+        etag = response.headers.get("etag");
       }
     } catch {
-      // The activity history and diff links are usable when titles are unavailable.
+      // Exact matches from the snapshot still have their commit messages.
     }
   }
   const result: Result = {
     status: 200,
-    data: { source: "github", entries: activities.map(activity => activityEntry(activity, titles)) },
+    data: { source: "github", entries: activities.map(activity => activityEntry(activity, messages)) },
   };
-  previous = { etag: response.headers.get("etag"), result };
+  previous = { etag, result };
   return result;
 }
 

@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatEther, isAddress, isAddressEqual } from "viem";
 import { useProtocolWallet } from "@/components/wallet/wallet-access";
-import { prepareEncryptedInputs } from "@/lib/engine/client";
-import { engineOperations } from "@/lib/engine/types";
-import { protocolJson, shortHex } from "@/lib/gateway/client";
-import type { GatewaySnapshot, Message, Mode, Operation, TransactionQuote } from "@/lib/gateway/types";
+import { prepareEncryptedInputs } from "@zenoresearchlab/sdk/engine/client";
+import { engineOperations } from "@zenoresearchlab/sdk/engine/types";
+import { protocolJson, shortHex } from "@zenoresearchlab/sdk/gateway/client";
+import type { GatewaySnapshot, Message, Mode, Operation, TransactionQuote } from "@zenoresearchlab/sdk/gateway/types";
 
 type Result = { message: Message } & Partial<TransactionQuote>;
 export function GatewayPanel() {

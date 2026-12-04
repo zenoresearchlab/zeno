@@ -1,3 +1,6 @@
+import type { EthereumProvider } from "@zenoresearchlab/sdk";
+export type { EthereumProvider } from "@zenoresearchlab/sdk";
+
 // Source: https://docs.robinhood.com/chain/connecting/
 export const networks = {
   testnet: { id: 46630, hex: "0xb626", name: "Robinhood Testnet", rpc: "https://rpc.testnet.chain.robinhood.com", explorer: "https://explorer.testnet.chain.robinhood.com", testnet: true },
@@ -18,11 +21,6 @@ export async function checkNetwork(network: NetworkKey, signal?: AbortSignal): P
   if (Number(BigInt(chain)) !== networks[network].id) throw new Error("RPC chain identity does not match the selected network.");
   const block = await rpcRead(network, "eth_blockNumber", [], signal);
   return { state: "available", block: BigInt(block).toString(), checkedAt: new Date().toISOString() };
-}
-export interface EthereumProvider {
-  request(args: { method: string; params?: unknown[] }): Promise<unknown>;
-  on?(event: string, listener: (...args: unknown[]) => void): void;
-  removeListener?(event: string, listener: (...args: unknown[]) => void): void;
 }
 export type WalletOption = { id: string; name: string; provider: EthereumProvider };
 export function validAddress(value: unknown): value is string { return typeof value === "string" && /^0x[0-9a-f]{40}$/i.test(value); }

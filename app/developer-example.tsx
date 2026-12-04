@@ -14,8 +14,8 @@ export function DeveloperExample() {
     }
   }
   return <figure className="code-example">
-    <div className="code-toolbar"><span>Repository SDK · TypeScript</span><button type="button" onClick={copy} aria-live="polite">{copyState === "copied" ? "Copied" : "Copy example"}</button></div>
-    <pre tabIndex={0} aria-label="ZENO repository SDK example"><code>{sdkExample}</code></pre>
+    <div className="code-toolbar"><span>ZENO SDK · TypeScript</span><button type="button" onClick={copy} aria-live="polite">{copyState === "copied" ? "Copied" : "Copy example"}</button></div>
+    <pre tabIndex={0} aria-label="ZENO SDK example"><code>{sdkExample}</code></pre>
     <figcaption>After wallet sign-in, the Engine adds two encrypted integers. The originating browser tab decrypts the result to 42.</figcaption>
     {copyState === "failed" && <p className="copy-feedback" role="status">Clipboard access is unavailable. Select the example to copy it manually.</p>}
   </figure>;

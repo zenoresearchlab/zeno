@@ -20,6 +20,7 @@ import {
   isRobinhoodChain,
   publicOperatorMode,
   publicSettlementReady,
+  robinhoodNetwork,
 } from "./robinhood";
 import {
   admitAssetAmount,
@@ -135,7 +136,7 @@ function requestData(row: AssetRow) {
   });
 }
 
-export async function assetSnapshot(session: AssetSession): Promise<AssetSnapshot> {
+export async function assetSnapshot(session: AssetSession, includeBalanceRef = false): Promise<AssetSnapshot> {
   const wallet = lower(session.address),
     selected = selectedPublicAssetChain();
   const base: AssetSnapshot = {
@@ -160,21 +161,26 @@ export async function assetSnapshot(session: AssetSession): Promise<AssetSnapsho
     admission: readAssetAdmissionPolicy(),
     operations: [],
   };
-  if (selected !== null && session.chainId !== selected)
+  if (!matchesAssetNetwork(session.chainId)) {
+    if (selected !== null)
+      return { ...base, reason: `Switch to ${robinhoodNetwork(selected).name} (chain ${selected}) to use mock USDC in this workspace.` };
     return {
       ...base,
-      reason: `Switch to Robinhood ${selected === 4663 ? "Mainnet" : "Testnet"} (chain ${selected}).`,
+      reason: isRobinhoodChain(session.chainId)
+        ? `Mock USDC is not configured for ${robinhoodNetwork(session.chainId).name} in this workspace.`
+        : "This workspace supports mock USDC on local chains 31337 and 31338.",
     };
+  }
   let route: AssetRoute;
   try {
-    route = await verifiedAssetRoute();
+    route = await verifiedAssetRoute(session.chainId);
   } catch {
     return {
       ...base,
       reason:
         selected !== null
-          ? "The Robinhood mock asset deployment has not been verified. Check its manifest, finalized receipt and RPC connection."
-          : "This application requires a verified pair of local asset endpoints.",
+          ? `This workspace could not verify the mock USDC vault on ${robinhoodNetwork(selected).name}.`
+          : "This workspace could not verify the local mock USDC endpoints.",
     };
   }
   const deployment = deploymentId(route);
@@ -187,8 +193,6 @@ export async function assetSnapshot(session: AssetSession): Promise<AssetSnapsho
     operatorWallet: walletSettlement(route) ? route.operator : null,
   });
   if (isWalletOperator(route, session)) base.operatorRequests = operatorQueue(deployment, wallet);
-  if (!matchesAssetNetwork(session.chainId))
-    return { ...base, reason: "Switch to Local source or Local destination to use mock assets." };
   try {
     base.custody = await readCustodyAccounting(route);
   } catch {
@@ -214,8 +218,9 @@ export async function assetSnapshot(session: AssetSession): Promise<AssetSnapsho
   try {
     await getAssetPublicContext();
   } catch {
-    return { ...base, reason: "The local asset key service is unavailable." };
+    return { ...base, reason: "The asset key service is unavailable." };
   }
+  if (includeBalanceRef) base.balanceRef = await readBalanceRef(route, chainOf(session), wallet, true);
   return { ...base, available: true };
 }
 
@@ -327,14 +332,17 @@ export async function prepareAsset(session: AssetSession, input: Input) {
   return quote(route, row);
 }
 
-async function previous(route: AssetRoute, chain: AssetChain, owner: Address, forDisclosure = false) {
-  const ref = await assetClient(chain).readContract({
+function readBalanceRef(route: AssetRoute, chain: AssetChain, owner: Address, forDisclosure: boolean) {
+  return assetClient(chain).readContract({
     abi: assetAbi,
     address: assetEndpoint(route, chain),
     functionName: "balanceRef",
     args: [owner],
     blockTag: forDisclosure && isRobinhoodChain(chain) ? "finalized" : "latest",
   });
+}
+async function previous(route: AssetRoute, chain: AssetChain, owner: Address, forDisclosure = false) {
+  const ref = await readBalanceRef(route, chain, owner, forDisclosure);
   if (ref === zeroHash) return { ref, body: null };
   const body = readCipher(ref);
   if (assetCipherRef(body) !== ref) throw new Error("Balance commitment mismatch.");
@@ -677,7 +685,7 @@ export async function assetAction(session: AssetSession, token: string, input: I
     const state = await previous(route, chain, wallet, true);
     const units = await revealAssetBalance(token, wallet, chain, state.body);
     auditBalanceRead(deploymentId(route), chain, wallet, state.ref);
-    return { units };
+    return { units, balanceRef: state.ref, deployment: deploymentId(route) };
   }
   if (input.action === "faucet" && chain === route.sourceChain)
     return quoteAssetTransaction(chain, {

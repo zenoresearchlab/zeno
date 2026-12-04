@@ -136,6 +136,16 @@
   overflow-wrap: anywhere;
 }
 
+.description {
+  max-width: 76ch;
+  margin: 0 0 14px;
+  color: var(--secondary);
+  font-size: 1rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .references { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
 .branch, .entryLink code { color: var(--secondary); font: .8125rem/1.5 var(--mono); }
 .branch { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow-wrap: anywhere; }

@@ -5,7 +5,7 @@ function codeCell(text: string) {
   return <code>{text}</code>;
 }
 
-const sessionExample = `import { connectProtocolClient } from "@/lib/sdk/client";
+const sessionExample = `import { connectProtocolClient } from "@zenoresearchlab/sdk";
 
 export async function currentWorkspace() {
   const client = await connectProtocolClient();
@@ -15,7 +15,7 @@ export async function currentWorkspace() {
 const authExample = `import type { BaseConnectedEthereumWallet } from "@privy-io/react-auth";
 import type { ProtocolNetwork } from "@/lib/protocol/networks";
 import { signWorkspaceWallet } from "@/components/wallet/wallet-access";
-import { connectProtocolClient } from "@/lib/sdk/client";
+import { connectProtocolClient } from "@zenoresearchlab/sdk";
 
 // Call from the sign-in button with the selected Privy wallet.
 // Supply the same network list as the workspace's server layout.
@@ -32,7 +32,7 @@ export async function signIn(
   };
 }`;
 
-const engineExample = `import { connectProtocolClient } from "@/lib/sdk/client";
+const engineExample = `import { connectProtocolClient } from "@zenoresearchlab/sdk";
 
 export async function addInThisTab() {
   const client = await connectProtocolClient();
@@ -42,9 +42,7 @@ export async function addInThisTab() {
   return client.decrypt(execution); // 42
 }`;
 
-const gatewayExample = `import { connectProtocolClient } from "@/lib/sdk/client";
-import type { EthereumProvider } from "@/lib/dashboard/network";
-import type { Hex } from "@/lib/gateway/types";
+const gatewayExample = `import { connectProtocolClient, type EthereumProvider, type Hex } from "@zenoresearchlab/sdk";
 
 export async function routeAddition(
   provider: EthereumProvider,
@@ -63,8 +61,7 @@ export async function routeAddition(
   return client.resume(id, tx);
 }`;
 
-const trackExample = `import { connectProtocolClient } from "@/lib/sdk/client";
-import type { Hex } from "@/lib/gateway/types";
+const trackExample = `import { connectProtocolClient, type Hex } from "@zenoresearchlab/sdk";
 
 export async function checkMessage(id: Hex, submittedTx?: Hex) {
   const client = await connectProtocolClient();
@@ -76,7 +73,7 @@ export async function checkMessage(id: Hex, submittedTx?: Hex) {
   return { message, value: await client.decrypt(job) };
 }`;
 
-const contractExample = `import { connectProtocolClient } from "@/lib/sdk/client";
+const contractExample = `import { connectProtocolClient } from "@zenoresearchlab/sdk";
 
 export async function readCounter() {
   const client = await connectProtocolClient();
@@ -86,7 +83,7 @@ export async function readCounter() {
   return client.inspectContract(counter.address); // encryptedState, evaluator
 }`;
 
-const prepareAssetExample = `import { assetClient, type AssetIntent } from "@/lib/sdk/assets";
+const prepareAssetExample = `import { assetClient, type AssetIntent } from "@zenoresearchlab/sdk/assets";
 
 export async function previewAsset(intent: AssetIntent) {
   const state = await assetClient.snapshot();
@@ -97,10 +94,8 @@ export async function previewAsset(intent: AssetIntent) {
 // In a user action: await previewAsset({ kind: "shield", amount: "1.250001" });
 // For Send, pass { kind: "send", recipient: address, amount: "0.25" }.`;
 
-const signAssetExample = `import { assetClient } from "@/lib/sdk/assets";
-import type { EthereumProvider } from "@/lib/dashboard/network";
-import type { PreparedAsset } from "@/lib/assets/types";
-import type { Hex } from "@/lib/gateway/types";
+const signAssetExample = `import { assetClient } from "@zenoresearchlab/sdk/assets";
+import type { EthereumProvider, Hex, PreparedAsset } from "@zenoresearchlab/sdk";
 
 // Run once per explicit approval or request confirmation in the UI.
 export async function submitReviewedStep(
@@ -125,8 +120,8 @@ export async function submitReviewedStep(
   return assetClient.resume(operation.id, hash);
 }`;
 
-const grantExample = `import { assetClient } from "@/lib/sdk/assets";
-import type { Address, Hex } from "@/lib/gateway/types";
+const grantExample = `import { assetClient } from "@zenoresearchlab/sdk/assets";
+import type { Address, Hex } from "@zenoresearchlab/sdk";
 
 export async function shareForOneHour(id: Hex, reader: Address) {
   return assetClient.grant(id, reader, "transfer amount", Date.now() + 3_600_000);
@@ -150,12 +145,12 @@ export const developerArticles: Article[] = [
     summary: "Start the workspace, authenticate an EVM wallet and recover the sum of two encrypted inputs in the tab that created them.",
     sections: [
       { id: "start", title: "Start a workspace", body: <>
-        <p>Use Node.js 24 and npm in the ZENO checkout. The SDK ships as a TypeScript module inside this application. Its browser methods call the same origin as the workspace. The standalone Engine example only needs the web server and a supported signing wallet.</p>
+        <p>Use Node.js 24 and npm in the ZENO checkout. The browser SDK lives in <code>packages/sdk/zeno-sdk</code> and is linked to the app by npm workspaces. It calls the protocol API on the same origin as the signed-in wallet session. The Engine example needs the web server and a supported signing wallet.</p>
         <CodeBlock language="shell" code={"npm ci\nnpm run dev"} />
         <p>Open <code>http://localhost:3000/dashboard</code>, choose a supported network, connect your EVM wallet and sign the displayed message. This signature establishes a session. The arithmetic example requires no transaction or gas.</p>
       </> },
       { id: "connect", title: "Read the wallet session", body: <>
-        <p>Call the following function in a Client Component event handler after sign-in. The application alias <code>@/</code> resolves to the checkout root. An expired session produces an HTTP 401 and the SDK rejects the call.</p>
+        <p>Import the package in a browser module and call the following function after sign-in. In a Next.js app, a Client Component event handler can do this. An expired session produces HTTP 401. To try the SDK in a plain browser page, follow the example in <code>packages/sdk/zeno-sdk/README.md</code>.</p>
         <CodeBlock code={sessionExample} language="typescript" />
       </> },
       { id: "authenticate", title: "Connect a wallet in your own workspace screen", body: <>
@@ -173,7 +168,7 @@ export const developerArticles: Article[] = [
     slug: "developers/sdk",
     title: "SDK workflows",
     headline: "From a prepared request to a confirmed result.",
-    summary: "Use the in-repository browser client to route an encrypted computation, inspect a local contract, move mock assets and authorize a reader.",
+    summary: "Use the ZENO browser SDK to route an encrypted computation, inspect a local contract, move mock assets and authorize a reader.",
     sections: [
       { id: "route", title: "Submit an encrypted Gateway request", body: <>
         <p>Start the local pair and sign in on chain 31337. Call this function from a user action with their EIP-1193 provider. Implement <code>review</code> to display the message ID and estimated fee, and <code>save</code> to retain the original ID and returned hash in wallet-scoped activity. The wallet shows the transaction before sending.</p>
@@ -211,7 +206,7 @@ export const developerArticles: Article[] = [
     summary: "Method signatures, return values and access requirements for Engine, Gateway, Contracts and Assets integrations in the ZENO workspace.",
     sections: [
       { id: "conventions", title: "Calling conventions", body: <>
-        <p>Import <code>connectProtocolClient</code> from <code>@/lib/sdk/client</code>. It takes no arguments and returns a promise for the client object. The <code>session</code> property contains the authenticated address, numeric chain ID and expiry in Unix milliseconds. The <code>assets</code> property is the same object exported as <code>assetClient</code> from <code>@/lib/sdk/assets</code>.</p>
+        <p>Import <code>connectProtocolClient</code> from <code>@zenoresearchlab/sdk</code>. It takes no arguments and returns a promise for the client object. The <code>session</code> property contains the authenticated address, numeric chain ID and expiry in Unix milliseconds. The <code>assets</code> property is the same object exported as <code>assetClient</code> from <code>@zenoresearchlab/sdk/assets</code>.</p>
         <p>Each method table lists the value inside the returned promise. <code>Address</code> denotes an EVM address and <code>Hex</code> a 0x-prefixed value. A <code>TransactionQuote</code> contains a wallet transaction and an estimated fee in wei as a decimal string. The <code>EthereumProvider</code> argument is the active EIP-1193 signer. The SDK expects a signed-in browser on the workspace origin and exposes HTTP errors as rejected promises.</p>
       </> },
       { id: "engine-methods", title: "Engine methods", body: <>
@@ -239,7 +234,7 @@ export const developerArticles: Article[] = [
       { id: "asset-methods", title: "Asset preparation, signing and recovery", body: <>
         <p>Call these methods on <code>client.assets</code> or the <code>assetClient</code> export. A configured Robinhood installation (4663 or 46630) supports independent Shield, Send and Unshield operations. The local pair additionally supports Bridge. All values are for six-decimal mock USDC. A submitted request and a completed settlement are separate events.</p>
         <DocTable headers={["Call on assets", "Resolved value", "Inputs and failure conditions"]} rows={[
-          [codeCell("snapshot()"), codeCell("AssetSnapshot"), "Inspect the signed-in wallet, active deployment, public units, allowance, operation history, optional admission rules and verified custody accounting. An unavailable deployment returns available=false with a reason."],
+          [codeCell("snapshot(options?: { signal?: AbortSignal, includeBalanceRef?: boolean })"), codeCell("AssetSnapshot"), "Read the signed-in wallet’s deployment, public balance, allowance, activity, admission rules and custody accounting. Set includeBalanceRef to check whether a previously disclosed balance is still current. An unavailable deployment returns available=false with a reason."],
           [codeCell("prepare(state: AssetSnapshot, intent: AssetIntent)"), codeCell("PreparedAsset"), "intent contains kind, a positive decimal amount string and optional recipient. Shield/Unshield use the owner on the canonical chain. Supply a distinct Send recipient. The SDK enforces network, decimal precision, deployment limit and active admission rules."],
           [codeCell("quote(id: Hex)"), codeCell("PreparedAsset"), "Refresh an owner’s unsigned operation on its originating network. Insufficient public tokens, custody or admission limits, and unavailable gas estimation can prevent a quote."],
           [codeCell("faucet()"), codeCell("TransactionQuote"), "Quotes the mock-token claim on the canonical chain. The faucet can be claimed once per wallet per deployment. Pay gas separately."],
@@ -254,12 +249,12 @@ export const developerArticles: Article[] = [
       </> },
       { id: "asset-reads", title: "Disclosure and local helpers", body: <>
         <DocTable headers={["Call", "Resolved value", "Authority and scope"]} rows={[
-          [codeCell("assets.reveal()"), codeCell("{ units: string }"), "Authorizes the wallet’s own current balance on its signed chain. The key service resolves the balance reference. A session or chain mismatch fails."],
+          [codeCell("assets.reveal()"), codeCell("{ units: string, balanceRef: Hex, deployment: Hex }"), "Returns the wallet’s confidential balance in base units and identifies the balance reference and deployment used for this read. The application logs each successful disclosure."],
           [codeCell("assets.details(id: Hex)"), codeCell("{ units: string }"), "For public custody operations the API limits this view to the owner. For Send/Bridge, the owner can inspect the request. After completion the recipient or an unexpired authorized reader can inspect that transfer amount."],
           [codeCell("assets.grant(id: Hex, reader: Address, purpose: string, expiresAt: number)"), codeCell("{ ok: true }"), "The sender of a completed Send/Bridge grants another wallet access. Use the exact purpose “transfer amount” and a future expiry within 30 days, in Unix milliseconds."],
           [codeCell("assets.revoke(id: Hex, reader: Address)"), codeCell("{ ok: true }"), "The original sender removes the specified third-party grant for this operation. The key service enforces the change on subsequent reads."],
         ]} />
-        <p>Three synchronous exports from <code>@/lib/sdk/assets</code> work with local data and require no network requests.</p>
+        <p>Three synchronous exports from <code>@zenoresearchlab/sdk/assets</code> work with local data and require no network requests.</p>
         <DocTable headers={["Helper and return type", "Behavior"]} rows={[
           [codeCell("assetUnits(value: string): bigint"), "Convert a positive decimal string with at most six fractional digits into integer base units. Malformed input, zero or excess precision throws. Operation and deployment caps are checked during preparation."],
           [codeCell("canCancelAssetRequest(state: AssetSnapshot | null, op: AssetOperation): boolean"), "Checks the owner, deployment, source chain, source hash and unsettled status. A pending owner refund can remain available when new operations are paused."],

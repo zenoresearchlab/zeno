@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getAddress, isAddressEqual } from "viem";
 import { dateTime, Icon } from "@/components/dashboard/ui";
 import { useProtocolWallet } from "@/components/wallet/wallet-access";
-import { assetClient, canCancelAssetRequest } from "@/lib/sdk/assets";
-import type { AssetOperation, AssetSnapshot, PreparedAsset } from "@/lib/assets/types";
-import type { Hex, TransactionQuote } from "@/lib/gateway/types";
+import { assetClient, canCancelAssetRequest } from "@zenoresearchlab/sdk/assets";
+import type { AssetOperation, AssetSnapshot, PreparedAsset } from "@zenoresearchlab/sdk/assets/types";
+import type { Hex, TransactionQuote } from "@zenoresearchlab/sdk/gateway/types";
 import { displayUnits, networkName, operationNames, TransactionRef } from "./asset-common";
 import styles from "./assets.module.css";
 

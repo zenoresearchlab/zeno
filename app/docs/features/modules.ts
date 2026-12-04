@@ -55,10 +55,10 @@ export const developerFeatures: FeatureGuide[] = [
     route: "/dashboard/sdk",
     icon: "compute",
     name: "ZENO SDK",
-    status: "Repository client",
+    status: "Workspace package",
     purpose: "Integrate the same authenticated browser client used by the dashboard.",
     steps: [
-      "Import connectProtocolClient from @/lib/sdk/client in a browser component. Initialize it after wallet sign-in.",
+      "Import connectProtocolClient from @zenoresearchlab/sdk in a browser component. Initialize it after wallet sign-in.",
       "Use encrypt, execute, and decrypt for a direct Engine calculation.",
       "For a separate routed payload, check gateway availability, prepare the request, sign the source transaction, and resume it to verify progress.",
     ],

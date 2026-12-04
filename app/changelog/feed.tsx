@@ -103,6 +103,7 @@ export function ChangelogFeed({ initialEntries }: { initialEntries: readonly Cha
                 <div className={styles.detail}>
                   <span className={styles.kind}>{activityNames[entry.kind]}</span>
                   <h3>{entry.title}</h3>
+                  {entry.description && <p className={styles.description}>{entry.description}</p>}
                   <div className={styles.references}>
                     {entry.ref && <span className={styles.branch}>
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" aria-label="Branch" role="img">

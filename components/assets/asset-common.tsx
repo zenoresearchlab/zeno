@@ -2,9 +2,9 @@
 
 import { formatEther, formatUnits } from "viem";
 import { useConsole } from "@/components/protocol/shell";
-import { shortHex } from "@/lib/gateway/client";
+import { shortHex } from "@zenoresearchlab/sdk/gateway/client";
 import { networks } from "@/lib/dashboard/network";
-import type { AssetKind } from "@/lib/assets/types";
+import type { AssetKind } from "@zenoresearchlab/sdk/assets/types";
 import styles from "./assets.module.css";
 
 export const operationNames: Record<AssetKind, string> = {

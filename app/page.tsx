@@ -51,18 +51,18 @@ export default function Home() {
                   <AnimatedWords text="Reveal only what's" effect="lift" onLoad />{" "}
                   <em><HeroWord>necessary.</HeroWord></em>
                 </h1>
-                <p className={styles.lede}>ZENO is building cryptographic infrastructure so applications on different blockchains can exchange encrypted messages and compute on sensitive data.</p>
+                <p className={styles.lede}>ZENO brings encrypted computation and selective disclosure to financial applications. In ZENO Assets, wallets can send balances backed by mock USDC without publishing the transfer amount.</p>
                 <div className={styles.actions}>
                   <a className={`${styles.button} ${styles.primary}`} href="#protocol">Explore Protocol</a>
                   <Link className={`${styles.button} ${styles.outline}`} href="/docs">Documentation</Link>
                 </div>
-                <p className={styles.support}>Building towards omnichain confidentiality, starting with <span className={styles.chainName}>Robinhood Chain.</span></p>
+                <p className={styles.support}>The first public ecosystem for ZENO Assets is <span className={styles.chainName}>Robinhood Chain.</span></p>
               </div>
               <EngineModel />
               <dl className={styles.principles} aria-label="Protocol capabilities">
-                <div><dt><Icon name="network" />Connect</dt><dd>Cross-chain communication</dd></div>
-                <div><dt><Icon name="engine" />Compute</dt><dd>Encrypted execution</dd></div>
-                <div><dt><Icon name="keys" />Protect</dt><dd>Programmable confidentiality and research into quantum resilience</dd></div>
+                <div><dt><Icon name="network" />Connect</dt><dd>Route messages between two local chains</dd></div>
+                <div><dt><Icon name="engine" />Compute</dt><dd>Calculate with encrypted integers</dd></div>
+                <div><dt><Icon name="keys" />Protect</dt><dd>Grant read access to one transfer</dd></div>
               </dl>
             </section>
 
@@ -82,7 +82,7 @@ export default function Home() {
 
             <section className={`${styles.section} ${styles.protocol}`} id="protocol" aria-labelledby="protocol-title">
               <SectionHeading id="protocol-title" label="The ZENO protocol" title="A confidential layer for a connected world.">
-                <p>ZENO is designing one protocol for exchanging protected inputs, computing on them, and releasing selected results. An application sets the operation and the disclosure policy.</p>
+                <p>ZENO Console gives developers access to the Engine and Gateway. ZENO Assets uses encrypted balances and wallet permissions to settle transfers and share selected amounts.</p>
               </SectionHeading>
               <div className={styles.capabilities}>
                 {capabilities.map(item => <article key={item.title}>
@@ -93,8 +93,8 @@ export default function Home() {
             </section>
 
             <section className={styles.section} id="mechanism" aria-labelledby="mechanism-title">
-              <SectionHeading id="mechanism-title" label="Protocol mechanism" title="Encrypted from origin to execution.">
-                <p>On the local development route, a source contract records a request. The destination receiver accepts the message and records a digest of its encrypted result.</p>
+              <SectionHeading id="mechanism-title" label="Protocol mechanism" title="Follow an encrypted calculation.">
+                <p>The Gateway carries a compute request from local chain 31337 to 31338. The Engine evaluates it off-chain, and the relay records a digest of the encrypted result on the destination chain.</p>
               </SectionHeading>
               <ProtocolFlow />
               <ol className={styles.steps}>
@@ -106,7 +106,7 @@ export default function Home() {
               <aside className={styles.trustNote}>
                 <h3>What must be trusted?</h3>
                 <div>
-                  <p>Encryption protects payload contents. Message origin and computation correctness each require their own checks. Key custody determines who can decrypt. Addresses, routes, and timing can remain public.</p>
+                  <p>The receiver trusts the relay to check the source event, and the wallet relies on the Engine to run the requested calculation. Observers can still see which addresses communicated and when.</p>
                   <Link className={styles.textLink} href="/docs/security#actors">Read the trust assumptions</Link>
                 </div>
               </aside>
@@ -114,7 +114,7 @@ export default function Home() {
 
             <section className={styles.section} id="technology" aria-labelledby="architecture-title">
               <SectionHeading id="architecture-title" label="Under the protocol" title="Four components. One confidentiality layer.">
-                <p>These four components connect a browser wallet, an encrypted evaluator, and two local EVM endpoints. Independent proof verification and distributed key custody remain research goals.</p>
+                <p>The SDK connects the wallet to the Engine and Gateway. Contracts record message delivery and changes to asset balances. Distributed key custody and post-quantum authentication are research goals.</p>
               </SectionHeading>
               <div className={styles.components}>
                 {protocolComponents.map(component => <article key={component.name}>
@@ -127,7 +127,7 @@ export default function Home() {
 
             <section className={styles.section} id="foundations" aria-labelledby="foundations-title">
               <SectionHeading id="foundations-title" label="Built on cryptography" title="Confidentiality through computation.">
-                <p>ZENO Engine computes with Microsoft SEAL’s BFV scheme. Two numbers leave the browser as ciphertexts, and the recipient’s tab holds the key to the result.</p>
+                <p>When you encrypt inputs in the Engine, your browser tab creates a key. That same tab can open the result. Reloading it clears the key, even though the calculation stays in your wallet’s history.</p>
                 <Link className={styles.textLink} href="/docs/status">See implementation status</Link>
               </SectionHeading>
               <dl className={styles.primitives}>
@@ -139,8 +139,8 @@ export default function Home() {
             </section>
 
             <section className={styles.section} id="solutions" aria-labelledby="solutions-title">
-              <SectionHeading id="solutions-title" label="What becomes possible" title="Confidential applications, beyond a single chain.">
-                <p>ZENO Assets is the first application on the protocol. Manage confidential mock USDC and choose who can read a transfer amount.</p>
+              <SectionHeading id="solutions-title" label="Applications" title="Confidential assets and financial prototypes.">
+                <p>With mock USDC, deposits and withdrawals show their amounts onchain. For a confidential transfer, the trusted asset key service can read the amount and release it to participants and authorized readers.</p>
                 <Link className={styles.textLink} href="/app">Explore ZENO Assets</Link>
               </SectionHeading>
               <div className={styles.applications}>
@@ -152,8 +152,8 @@ export default function Home() {
               <div className={styles.featureGrid}>
                 <div className={styles.featureCopy}>
                   <Eyebrow>Build with ZENO</Eyebrow>
-                  <h2 id="developers-title"><AnimatedWords text="Build connected applications. Keep information protected." effect="lift" /></h2>
-                  <p className={styles.bodyCopy}>The repository SDK connects browser encryption, the Engine, and the local Gateway. This example sends two ciphertexts for addition and decrypts their sum in the signed-in recipient’s tab.</p>
+                  <h2 id="developers-title"><AnimatedWords text="Call the Engine from your browser." effect="lift" /></h2>
+                  <p className={styles.bodyCopy}>After wallet sign-in, the TypeScript SDK can call the Engine directly. This addition runs off-chain in a single wallet session.</p>
                   <div className={styles.actions}>
                     <Link className={`${styles.button} ${styles.primary}`} href="/docs/developers/sdk">Developer Documentation</Link>
                     <GitHubLink className={`${styles.button} ${styles.outline}`} label="Explore GitHub" />
@@ -165,10 +165,11 @@ export default function Home() {
 
             <section className={`${styles.section} ${styles.featureGrid}`} id="ecosystem" aria-labelledby="ecosystem-title">
               <div className={styles.featureCopy}>
-                <Eyebrow>Towards omnichain confidentiality</Eyebrow>
-                <h2 id="ecosystem-title"><AnimatedWords text="Start with one ecosystem. Build for a connected future." effect="lift" /></h2>
-                <p className={styles.bodyCopy}>Robinhood Chain is ZENO’s first research focus for confidential financial applications. The dashboard can read public testnet data over RPC. Confidential protocol execution on that network is still a research objective.</p>
-                <p className={styles.bodyCopy}>The longer-term aim is to exchange encrypted requests across compatible networks. The additional connections in the diagram are conceptual.</p>
+                <Eyebrow>Network support</Eyebrow>
+                <h2 id="ecosystem-title"><AnimatedWords text="ZENO Assets on Robinhood Chain." effect="lift" /></h2>
+                <p className={styles.bodyCopy}>Robinhood Testnet and Mainnet each support a separate single-chain mock USDC trial with a verified vault and an active settlement operator. Mainnet access is restricted, and transactions use real ETH for gas.</p>
+                <p className={styles.bodyCopy}>The asset bridge runs between the two local development chains. A separate vault for native USDG is in development for Robinhood Mainnet. Real USDG deposits are not yet available.</p>
+                <Link className={styles.textLink} href="/docs/deployments#operations">View supported deployments</Link>
               </div>
               <NetworkTopology />
             </section>

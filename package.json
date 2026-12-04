@@ -3,9 +3,13 @@
   "repository": "github:zenoresearchlab/zeno",
   "version": "0.1.0",
   "private": true,
+  "workspaces": ["packages/sdk/zeno-sdk"],
   "scripts": {
+    "predev": "npm run build --workspace @zenoresearchlab/sdk",
     "dev": "next dev",
+    "predev:testnet": "npm run build --workspace @zenoresearchlab/sdk",
     "dev:testnet": "node --import ./scripts/robinhood-testnet.mjs node_modules/next/dist/bin/next dev",
+    "prebuild": "npm run build --workspace @zenoresearchlab/sdk",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -27,6 +31,7 @@
     "test:gateway": "node --import tsx --test tests/gateway.test.mjs tests/bridge-testnet-preflight.test.mjs"
   },
   "dependencies": {
+    "@zenoresearchlab/sdk": "0.1.0",
     "@privy-io/react-auth": "3.52.1",
     "@solana/kit": "8.6.0",
     "clsx": "^2.1.1",

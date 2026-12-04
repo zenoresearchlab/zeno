@@ -9,7 +9,7 @@ import {
   executePreparedInputs,
   hasDisclosureKey,
   prepareEncryptedInputs,
-} from "@/lib/engine/client";
+} from "@zenoresearchlab/sdk/engine/client";
 import {
   engineContextId,
   engineOperations,
@@ -17,7 +17,7 @@ import {
   type EngineExecution,
   type EngineHistory,
   type EngineOperation,
-} from "@/lib/engine/types";
+} from "@zenoresearchlab/sdk/engine/types";
 import styles from "./engine.module.css";
 
 const tabs = ["Compute", "Executions", "Ciphertexts"] as const;

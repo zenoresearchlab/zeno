@@ -44,6 +44,18 @@ after(() => {
 const units = (n) => String(BigInt(n) * 1_000_000n);
 const nonce = () => "0x" + randomBytes(32).toString("hex");
 
+test("a Robinhood wallet on a local-only workspace gets its own network status", async () => {
+  const address = "0x0000000000000000000000000000000000000001";
+  for (const [chainId, name] of [[4663, "Robinhood Mainnet"], [46630, "Robinhood Testnet"]]) {
+    const result = await assetSnapshot({ address, chainId });
+    assert.equal(result.available, false);
+    assert.equal(result.reason, `Mock USDC is not configured for ${name} in this workspace.`);
+    assert.equal(result.deployment, null);
+    assert.equal(result.bridgeChain, null);
+    assert.deepEqual(result.operations, []);
+  }
+});
+
 async function withAssetRoute(run) {
   process.env.ZENO_LOCAL_SOURCE_PORT = await port();
   do {
@@ -132,11 +144,22 @@ test("two wallets settle six-decimal confidential assets across the paired EVMs"
   async ({ source, dest, route, A, B, B2, C, act, balance, submit, begin, backing, escrow, settle }) => {
     const { address: alice } = A, { address: bob } = B, { address: reader } = C;
     await submit(A, await act(A, { action: "faucet" }));
-    assert.equal((await assetSnapshot(A)).publicUnits, units(1000));
+    const funded = await assetSnapshot(A);
+    assert.equal(funded.publicUnits, units(1000));
+    assert.equal(funded.balanceRef, undefined);
     const deposit = await begin(A, "shield", 1000);
     assert.equal(await escrow(), BigInt(units(1000)));
     assert.equal((await settle(A, deposit)).status, "completed");
-    assert.equal(await balance(A), units(1000));
+    const revealed = await act(A, { action: "reveal" });
+    assert.equal(revealed.units, units(1000));
+    assert.equal(revealed.deployment, funded.deployment);
+    const reads = () => assetDb().prepare(
+      "SELECT COUNT(*) AS count FROM asset_disclosure_audit WHERE event='balance_read'",
+    ).get().count;
+    const beforePoll = reads();
+    const snapshot = await assetSnapshot(A, true);
+    assert.equal(snapshot.balanceRef, revealed.balanceRef);
+    assert.equal(reads(), beforePoll);
     const transfer = await begin(A, "send", 250, bob);
     // A damaged local backup must not produce a commitment. Restoring the
     // original ciphertext lets the same wallet request finish exactly once.
@@ -161,6 +184,8 @@ test("two wallets settle six-decimal confidential assets across the paired EVMs"
       address: route.assets.canonical, abi: assetAbi, functionName: "balanceRef", args: [alice],
     });
     assert.equal(auditBalance.commitment, confirmedBalanceRef);
+    assert.notEqual(confirmedBalanceRef, revealed.balanceRef);
+    assert.equal((await assetSnapshot(A, true)).balanceRef, confirmedBalanceRef);
     assert.equal(auditBalance.operation_id, null);
     assert.equal(auditBalance.actor, alice.toLowerCase());
     assert.equal(auditBalance.reader, alice.toLowerCase());

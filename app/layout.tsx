@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 const title = "ZENO — Confidential Interoperability Protocol";
-const description = "ZENO is building a protocol for encrypted cross-chain messaging, computation, and programmable disclosure. Initial research focuses on Robinhood Chain.";
+const description = "Explore ZENO’s encrypted computation, local cross-chain messaging, and confidential mock USDC transfers on verified Robinhood Chain installations.";
 
 export const metadata: Metadata = {
   title,

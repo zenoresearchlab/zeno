@@ -11,6 +11,7 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "packages/sdk/zeno-sdk/dist/**",
     "next-env.d.ts",
   ]),
 ]);

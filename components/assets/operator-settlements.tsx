@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { assetClient, isSettlementOperator } from "@/lib/sdk/assets";
-import type { AssetOperation, AssetSnapshot } from "@/lib/assets/types";
-import type { Hex, TransactionQuote } from "@/lib/gateway/types";
+import { assetClient, isSettlementOperator } from "@zenoresearchlab/sdk/assets";
+import type { AssetOperation, AssetSnapshot } from "@zenoresearchlab/sdk/assets/types";
+import type { Hex, TransactionQuote } from "@zenoresearchlab/sdk/gateway/types";
 import { useProtocolWallet } from "@/components/wallet/wallet-access";
 import { displayFee, networkName, operationNames, publicGasNotice, TransactionRef } from "./asset-common";
 import styles from "./assets.module.css";
@@ -127,8 +127,10 @@ export function OperatorSettlements({
   }
   async function open(op: AssetOperation) {
     const next = await assetClient.operatorQuote(op.id);
-    if (next.operation.id !== op.id || next.operation.chain !== state.chain)
-      throw new Error("The settlement request changed. Refresh the queue.");
+    if (next.operation.id !== op.id || next.operation.chain !== state.chain) {
+      await refresh();
+      throw new Error("The settlement request changed. Review the current entry in the queue.");
+    }
     setMessage("");
     setReview(next);
   }

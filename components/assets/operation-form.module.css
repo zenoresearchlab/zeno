@@ -1,0 +1,74 @@
+.operations {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--pc-soft);
+}
+
+.operations button {
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 3px;
+  border-radius: 6px;
+  color: var(--pc-muted);
+  font-size: .86rem;
+  font-weight: 550;
+}
+
+.operations button[aria-pressed="true"] {
+  color: var(--pc-text);
+  background: var(--pc-surface);
+  box-shadow: 0 1px 3px #20211b24;
+}
+
+.operations button:hover:not(:disabled) { color: var(--pc-text); }
+
+.form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.amountControl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-right: 12px;
+  border: 1px solid var(--pc-control);
+  border-radius: 6px;
+  background: var(--pc-surface);
+}
+
+.amountControl:focus-within { outline: 2px solid var(--pc-focus); outline-offset: 2px; }
+.amountControl:has(input:disabled) { border-color: var(--pc-line); background: var(--pc-bg); }
+
+.amountField .amountControl > input[type="text"] {
+  flex: 1;
+  width: 0;
+  min-height: 46px;
+  padding: 8px 0 8px 12px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  flex: none;
+  color: var(--pc-muted);
+  font-size: .83rem;
+  font-weight: 550;
+}
+
+.form .review { width: 100%; min-height: 42px; }
+.form .review:disabled {
+  border-color: var(--pc-line);
+  background: var(--pc-soft);
+  color: var(--pc-muted);
+  opacity: 1;
+}

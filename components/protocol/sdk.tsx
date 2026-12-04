@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import { repositoryUrl } from "@/lib/github-repository";
-import project from "@/package.json";
 
 const samples = {
   "Confidential assets": `const client = await connectProtocolClient();
@@ -87,10 +86,10 @@ export function SdkPanel() {
     <nav className="pc-tabs" aria-label="SDK sections">{["Quickstart","Examples","API Reference"].map(t =>
       <button key={t} type="button" aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</nav>
     {tab==="Quickstart" && <>
-      <section className="pc-panel pc-stack"><h2>Run the repository client</h2><p className="pc-muted">The browser client ships with workspace v{project.version} in <code>lib/sdk/client.ts</code>. Install the repository dependencies with Node 24 or later.</p>
+      <section className="pc-panel pc-stack"><h2>Run the browser SDK</h2><p className="pc-muted">Install dependencies from the ZENO checkout with Node.js 24 and npm. The app uses the <code>@zenoresearchlab/sdk</code> workspace package in <code>packages/sdk/zeno-sdk</code>.</p>
         <Snippet language="Shell" code={"npm ci\nnpm run dev"} />
         <p>Open the wallet screen and sign its one-time challenge. The client uses the resulting same-origin session. Select Robinhood Chain for public network reads, or Local source for a configured two-chain request.</p>
-        <Snippet code={'import { connectProtocolClient } from "@/lib/sdk/client";\n\nconst client = await connectProtocolClient();\nconst { address, chainId } = client.session;'} /></section>
+        <Snippet code={'import { connectProtocolClient } from "@zenoresearchlab/sdk";\n\nconst client = await connectProtocolClient();\nconst { address, chainId } = client.session;'} /></section>
       <section className="pc-panel pc-stack"><h2>Your first encrypted computation</h2><Snippet code={samples["Encrypted arithmetic"]} />
         <p className="pc-muted">Keep this tab open through disclosure. The BFV key stays in browser memory and is separate from wallet signing keys.</p></section>
       <section className="pc-panel pc-stack"><h2>Your first cross-chain request</h2><p>Start the paired local test chains in one terminal. Start the workspace in a second terminal with the local networks enabled. Use the connected EIP-1193 wallet as <code>provider</code>.</p>

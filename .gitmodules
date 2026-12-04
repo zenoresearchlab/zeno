@@ -1,0 +1,3 @@
+[submodule "packages/sdk/zeno-sdk"]
+	path = packages/sdk/zeno-sdk
+	url = https://github.com/zenoresearchlab/zeno-sdk.git

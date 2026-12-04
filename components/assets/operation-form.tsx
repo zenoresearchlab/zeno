@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { isAddress, isAddressEqual, zeroAddress } from "viem";
 import { useProtocolWallet } from "@/components/wallet/wallet-access";
 import { Icon } from "@/components/dashboard/ui";
-import { assetClient, assetUnits } from "@/lib/sdk/assets";
-import { assetKinds, type AssetKind, type AssetSnapshot, type PreparedAsset } from "@/lib/assets/types";
-import { assetChainProfile } from "@/lib/assets/domain";
+import { assetClient, assetUnits } from "@zenoresearchlab/sdk/assets";
+import { assetKinds, type AssetKind, type AssetSnapshot, type PreparedAsset } from "@zenoresearchlab/sdk/assets/types";
+import { assetChainProfile } from "@zenoresearchlab/sdk/assets/domain";
 import {
   displayFee,
   displayUnits,
@@ -16,6 +16,7 @@ import {
   publicGasNotice,
 } from "./asset-common";
 import styles from "./assets.module.css";
+import formStyles from "./operation-form.module.css";
 
 export function OperationForm({
   state,
@@ -29,14 +30,20 @@ export function OperationForm({
   onPreview: (value: PreparedAsset, amount: string) => void;
 }) {
   const { session, provider } = useProtocolWallet();
-  const [kind, setKind] = useState<AssetKind>("shield");
+  const profile = assetChainProfile(session.chainId);
+  const [kind, setKind] = useState<AssetKind>(profile?.canonicalChain === session.chainId ? "shield" : "send");
   const [amount, setAmount] = useState("");
   const [recipient, setRecipient] = useState("");
   const [error, setError] = useState("");
-  const profile = assetChainProfile(session.chainId);
   const custodyChain = state?.canonicalChain ?? profile?.canonicalChain;
   const canonical = session.chainId === custodyChain;
-  const bridgeChain = state?.bridgeChain !== undefined ? state.bridgeChain : profile?.bridgeChain;
+  const bridgeChain = state?.bridgeChain === undefined || state.bridgeChain === profile?.bridgeChain
+    ? profile?.bridgeChain : null;
+  const operations = assetKinds.filter((item) => {
+    if (item === "bridge") return !!profile?.bridgeChain;
+    if (item === "shield" || item === "unshield") return profile?.canonicalChain === session.chainId;
+    return !!profile;
+  });
   const needsRecipient = kind === "send" || kind === "bridge";
   const canonicalOnly = kind === "shield" || kind === "unshield";
   const exitOnly = state?.admission?.mode === "exit-only";
@@ -46,12 +53,12 @@ export function OperationForm({
   const to = recipient.trim() || (kind === "bridge" ? session.address : "");
   function review(event: FormEvent) {
     event.preventDefault();
-    if (!state || !permitted || busy) return;
+    if (!state || !provider || !permitted || busy) return;
     let units: bigint;
     try {
       units = assetUnits(amount);
       if (units > BigInt(state.maxUnits))
-        throw new Error(`Maximum per request is ${displayUnits(state.maxUnits)} cUSDC.`);
+        throw new Error(`Maximum per request is ${displayUnits(state.maxUnits)} ${kind === "shield" ? "mock USDC" : "cUSDC"}.`);
       if (kind === "shield" && state.publicUnits !== null && units > BigInt(state.publicUnits))
         throw new Error("Insufficient public mock USDC.");
       if (needsRecipient && (!isAddress(to) || to === zeroAddress))
@@ -70,11 +77,17 @@ export function OperationForm({
       ),
     );
   }
+  if (!profile) return (
+    <section className={styles.panel} aria-labelledby="operation-heading">
+      <h2 id="operation-heading">Asset operations</h2>
+      <p className={styles.note}>Choose a supported asset network to start an operation.</p>
+    </section>
+  );
   return (
     <section className={styles.panel} aria-labelledby="operation-heading">
       <h2 id="operation-heading">Asset operations</h2>
-      <nav className={styles.tabs} aria-label="Asset operations">
-        {assetKinds.map((item) => (
+      <div className={formStyles.operations} role="group" aria-label="Operation">
+        {operations.map((item) => (
           <button
             type="button"
             key={item}
@@ -93,17 +106,14 @@ export function OperationForm({
             {operationNames[item]}
           </button>
         ))}
-      </nav>
-      <form onSubmit={review} className={styles.form}>
-        {exitOnly && (
-          <p className={styles.note}>New deposits and transfers are paused. You can return funds to your own wallet on the custody network and unshield.</p>
+      </div>
+      <form onSubmit={review} className={formStyles.form}>
+        {state?.available && exitOnly && (
+          <p className={styles.note}>
+            {canonical ? "New deposits and transfers are paused. You can still unshield your balance." :
+              "Transfers are paused. You can bridge back to your own wallet to unshield."}
+          </p>
         )}
-        <label className="pc-field">
-          Asset
-          <select defaultValue="mock" disabled={busy}>
-            <option value="mock">{kind === "shield" ? "Mock USDC" : "Confidential USDC (cUSDC)"}</option>
-          </select>
-        </label>
         {kind === "bridge" && bridgeChain && (
           <div className={styles.route}>
             <span>{networkName(session.chainId)}</span>
@@ -111,22 +121,25 @@ export function OperationForm({
             <strong>{networkName(bridgeChain)}</strong>
           </div>
         )}
-        <label className="pc-field">
-          Amount
-          <input
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0.00"
-            value={amount}
-            maxLength={24}
-            disabled={!permitted || busy}
-            onChange={(e) => {
-              setAmount(e.target.value);
-              setError("");
-            }}
-            required
-          />
+        <label className={`pc-field ${formStyles.amountField}`}>
+          <span>Amount</span>
+          <span className={formStyles.amountControl}>
+            <input
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0.00"
+              value={amount}
+              maxLength={24}
+              disabled={!permitted || busy}
+              onChange={(e) => {
+                setAmount(e.target.value);
+                setError("");
+              }}
+              required
+            />
+            <span className={formStyles.unit}>{kind === "shield" ? "mock USDC" : "cUSDC"}</span>
+          </span>
           {kind === "shield" && state?.admission && state.admission.maxShieldUnits !== state.maxUnits && (
             <small>Deposit limit per request: {displayUnits(state.admission.maxShieldUnits)} mock USDC.</small>
           )}
@@ -154,13 +167,8 @@ export function OperationForm({
           <Icon name="security" />
           {privacyNotes[kind]}
         </p>
-        {state?.available && bridgeChain === null && (
-          <p className={styles.note}>This vault settles on {networkName(session.chainId)} only.</p>
-        )}
-        {state?.available && canonicalOnly && !canonical && custodyChain && (
-          <p className={styles.note}>
-            Switch to {networkName(custodyChain)} to {kind} against the canonical vault.
-          </p>
+        {state?.available && profile.canonicalChain !== session.chainId && (
+          <p className={styles.note}>Shield and Unshield are available on {networkName(profile.canonicalChain)}.</p>
         )}
         {error && (
           <p role="alert" className={styles.error}>
@@ -168,7 +176,7 @@ export function OperationForm({
           </p>
         )}
         <button
-          className="pc-button pc-primary"
+          className={`pc-button pc-primary ${formStyles.review}`}
           type="submit"
           disabled={!provider || !permitted || busy || !amount}
         >

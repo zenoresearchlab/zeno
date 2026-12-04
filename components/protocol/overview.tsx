@@ -69,7 +69,7 @@ export function ProtocolOverview() {
         <div><dt>Gateway transport</dt><dd>{overview ? observedStatus(overview.gateway.available, "Local Only") : "Checking"}</dd></div>
         <div><dt>BFV evaluator</dt><dd>{overview ? observedStatus(overview.engineAvailable, "Experimental") : "Checking"}</dd></div>
         <div><dt>Contract endpoints</dt><dd>{overview ? observedStatus(overview.gateway.available, "Local Only") : "Checking"}</dd></div>
-        <div><dt>Repository SDK</dt><dd>Available</dd></div>
+        <div><dt>Browser SDK</dt><dd>Available</dd></div>
       </dl>{overview && <small className="pc-muted">Checked {new Date(overview.checkedAt).toLocaleTimeString()}</small>}</section>
     </div>
   </div>;

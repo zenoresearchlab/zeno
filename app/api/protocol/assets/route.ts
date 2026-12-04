@@ -4,7 +4,8 @@ import { readSmallJson, withWallet } from "@/lib/gateway/api";
 import { assetAction, assetSnapshot } from "@/lib/assets/service";
 
 export async function GET(request: Request) {
-  return withWallet(request, assetSnapshot);
+  const includeBalanceRef = new URL(request.url).searchParams.get("balanceRef") === "1";
+  return withWallet(request, (session) => assetSnapshot(session, includeBalanceRef));
 }
 
 export async function POST(request: Request) {

@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import { formatEther, isAddress } from "viem";
 import { useProtocolWallet } from "@/components/wallet/wallet-access";
-import { protocolJson, shortHex } from "@/lib/gateway/client";
+import { protocolJson, shortHex } from "@zenoresearchlab/sdk/gateway/client";
 import { templates } from "@/lib/contracts/templates";
-import type { Deployment, LocalRoute, TransactionQuote } from "@/lib/gateway/types";
+import type { Deployment, LocalRoute, TransactionQuote } from "@zenoresearchlab/sdk/gateway/types";
 
 type Registry = { deployments: Deployment[]; route: LocalRoute | null; available: boolean; reason: string };
 export function ContractsPanel() {

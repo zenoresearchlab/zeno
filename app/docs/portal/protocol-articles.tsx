@@ -15,7 +15,7 @@ export const protocolArticles: Article[] = [
           [<Link key="gateway" href="/docs/protocol/gateway">ZENO Gateway</Link>, "Coordinates requests between verified local endpoints, tracks delivery and releases routed results after registration."],
           [<Link key="engine" href="/docs/protocol/engine">ZENO Engine</Link>, "Evaluates supported integer operations on BFV ciphertexts. Its developer workspace and the asset ledger use separate keys and parameters."],
           [<Link key="contracts" href="/docs/developers/contracts">ZENO Contracts</Link>, "Authorize callers, hold mock tokens, record message delivery and commit references to encrypted state."],
-          [<Link key="sdk" href="/docs/developers/sdk">ZENO SDK</Link>, "Connects browser applications in this repository to the wallet session, encryption routines, transaction review and protocol APIs."],
+          [<Link key="sdk" href="/docs/developers/sdk">ZENO SDK</Link>, "Connects browser code on the workspace origin to the wallet session, encryption routines, transaction review and protocol APIs."],
         ]} />,
       },
       {
@@ -115,7 +115,7 @@ export const protocolArticles: Article[] = [
       },
       {
         id: "execution", title: "Run an encrypted addition",
-        body: <><p>In a signed-in browser module, encrypt 17 and 25 under one tab key. The server evaluates their sum, stores the ciphertext, and returns an execution record. Decrypting this record in the originating tab yields 42.</p><CodeBlock language="typescript" code={`import { connectProtocolClient } from "@/lib/sdk/client";
+        body: <><p>In a signed-in browser module, encrypt 17 and 25 under one tab key. The server evaluates their sum, stores the ciphertext, and returns an execution record. Decrypting this record in the originating tab yields 42.</p><CodeBlock language="typescript" code={`import { connectProtocolClient } from "@zenoresearchlab/sdk";
 
 const client = await connectProtocolClient();
 const { payloadId } = await client.encrypt(17, 25, "add");
@@ -163,7 +163,7 @@ if (execution.status === "completed") {
       },
       {
         id: "inspection", title: "Inspect your deployment",
-        body: <><p>In the Contracts workspace, sign in on Local destination, select an available template and review the deployment quote. The application checks the wallet-signed transaction, receipt and deployed runtime before recording the contract. The repository SDK reads those records using the same signed browser session.</p><CodeBlock language="typescript" code={`import { connectProtocolClient } from "@/lib/sdk/client";
+        body: <><p>In the Contracts workspace, sign in on Local destination, select an available template and review the deployment quote. The application checks the wallet-signed transaction, receipt and deployed runtime before recording the contract. The SDK reads those records using the same signed browser session.</p><CodeBlock language="typescript" code={`import { connectProtocolClient } from "@zenoresearchlab/sdk";
 
 const client = await connectProtocolClient();
 const { deployments } = await client.contracts();

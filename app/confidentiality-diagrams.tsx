@@ -3,7 +3,7 @@ import styles from "./confidentiality-diagrams.module.css";
 export function ComputationComparison() {
   return (
     <figure className={styles.figure}>
-      <figcaption id="message-comparison-caption" className={styles.caption}>What a public observer can read</figcaption>
+      <figcaption id="message-comparison-caption" className={styles.caption}>What an observer sees in an example bid</figcaption>
       <table className={styles.comparison} aria-labelledby="message-comparison-caption">
         <colgroup><col className={styles.fieldColumn} /><col /><col /></colgroup>
         <thead>
@@ -21,7 +21,7 @@ export function ComputationComparison() {
           <tr className={styles.visibility}>
             <th scope="row">Exposure</th>
             <td>Observers can read the bid amount wherever the message is published.</td>
-            <td>Observers see the commitment and route. The bid amount stays encrypted.</td>
+            <td>The route and wallet addresses are public. The contract records a commitment to the encrypted bid.</td>
           </tr>
         </tbody>
       </table>
@@ -33,9 +33,9 @@ const stations = [
   { label: "Encrypt inputs", icon: "encrypt" },
   { label: "Record source request", icon: "chain" },
   { label: "Relay to receiver", icon: "gateway" },
-  { label: "Evaluate ciphertexts", icon: "execute" },
+  { label: "Compute off-chain", icon: "execute" },
   { label: "Register result digest", icon: "chain" },
-  { label: "Decrypt in browser", icon: "decrypt" },
+  { label: "Decrypt in original tab", icon: "decrypt" },
 ] as const;
 
 function StationMark({ icon }: { icon: typeof stations[number]["icon"] }) {
@@ -91,15 +91,15 @@ export function ProtocolFlow() {
 }
 
 const environments = [
-  { name: "Robinhood Chain", status: "Initial research focus" },
-  { name: "Network A", status: "Conceptual integration" },
-  { name: "Network B", status: "Conceptual integration" },
+  { name: "Robinhood Testnet", status: "Single-chain mock USDC" },
+  { name: "Robinhood Mainnet", status: "Restricted mock USDC" },
+  { name: "Local EVM pair", status: "Two-way mock asset bridge" },
 ];
 
 export function NetworkTopology() {
   return (
     <figure className={styles.figure}>
-      <figcaption className={styles.caption}>Proposed network topology</figcaption>
+      <figcaption className={styles.caption}>Asset operations by environment</figcaption>
       <div className={styles.topology}>
         <div className={styles.hub}>
           <svg className={styles.junction} aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.4">
@@ -107,7 +107,7 @@ export function NetworkTopology() {
             <path d="m16 7 9 9-9 9-9-9z" fill="#ffdf39" />
             <circle cx="16" cy="16" r="2" fill="currentColor" />
           </svg>
-          <div><strong>ZENO</strong><small>Logical coordination layer</small></div>
+          <div><strong>ZENO Assets</strong><small>Deployment profiles</small></div>
         </div>
         <ul className={styles.networks} role="list">
           {environments.map(({ name, status }) => (

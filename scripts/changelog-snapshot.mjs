@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { splitCommitMessage } from "../lib/commit-message.mjs";
 import project from "../package.json" with { type: "json" };
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -59,15 +60,14 @@ export function refreshChangelogSnapshot() {
   const sha = git("rev-parse", "--verify", "--end-of-options", `${source.ref}^{commit}`);
   if (!sha || !/^[0-9a-f]{40,64}$/.test(sha)) return;
 
-  // NUL delimiters preserve the exact first line, including a multi-line subject paragraph.
+  // NUL-delimited fields keep line breaks inside commit messages.
   const history = git("log", "--max-count=30", "--no-show-signature", "--no-notes",
     "--format=%H%x00%cI%x00%B%x00", sha, "--");
   if (!history) return;
   const fields = history.split("\0");
   const commits = [];
   for (let i = 0; i + 2 < fields.length; i += 3) {
-    const title = fields[i + 2].split(/\r?\n/, 1)[0].trim();
-    commits.push({ sha: fields[i].trim(), occurredAt: fields[i + 1], title });
+    commits.push({ sha: fields[i].trim(), occurredAt: fields[i + 1], ...splitCommitMessage(fields[i + 2]) });
   }
   const file = join(root, "lib", "changelog-history.json");
   const json = JSON.stringify({ branch: source.branch, commits }, null, 2) + "\n";

@@ -5,14 +5,17 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/dashboard/ui";
 import { useProtocolWallet, walletError } from "@/components/wallet/wallet-access";
 import { networks } from "@/lib/dashboard/network";
+import { assetChainProfile } from "@zenoresearchlab/sdk/assets/domain";
+import { shortHex } from "@zenoresearchlab/sdk/gateway/client";
 import { mockAssetStatus } from "@/lib/protocol/capabilities";
-import { assetClient, canCancelAssetRequest, isSettlementOperator } from "@/lib/sdk/assets";
-import type { AssetOperation, AssetSnapshot, PreparedAsset } from "@/lib/assets/types";
-import type { Hex, TransactionQuote } from "@/lib/gateway/types";
+import { assetClient, canCancelAssetRequest, isSettlementOperator } from "@zenoresearchlab/sdk/assets";
+import type { AssetOperation, PreparedAsset } from "@zenoresearchlab/sdk/assets/types";
+import type { Hex, TransactionQuote } from "@zenoresearchlab/sdk/gateway/types";
 import { ActivityRows, OperationDetail, SharedDisclosure } from "./asset-activity";
 import { displayFee, displayUnits, networkName, publicGasNotice, TransactionRef } from "./asset-common";
 import { AssetPreview, OperationForm } from "./operation-form";
 import { OperatorSettlements } from "./operator-settlements";
+import { useAssetSnapshot } from "./use-asset-snapshot";
 import styles from "./assets.module.css";
 
 type Extra = { stage: "faucet" | "cancel"; quote: TransactionQuote; op?: AssetOperation };
@@ -43,12 +46,12 @@ export function AssetsWorkspace({ activity = false }: { activity?: boolean }) {
 
 function AccountAssets({ activity }: { activity: boolean }) {
   const { session, provider } = useProtocolWallet();
-  const [state, setState] = useState<AssetSnapshot | null>(null);
+  const { state, syncError, balance, refresh, hideBalance, revealBalance } =
+    useAssetSnapshot(session.address, session.chainId);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
   const busy = useRef(false);
-  const [balance, setBalance] = useState<string | null>(null);
   const [preview, setPreview] = useState<PreparedAsset | null>(null);
   const [previewAmount, setPreviewAmount] = useState("");
   const [extra, setExtra] = useState<Extra | null>(null);
@@ -56,28 +59,10 @@ function AccountAssets({ activity }: { activity: boolean }) {
   const [detail, setDetail] = useState<AssetOperation | null>(null);
   const [filter, setFilter] = useState("all");
   const active = useRef(true);
-  const revision = useRef(0);
-
-  async function refresh() {
-    const current = ++revision.current;
-    const value = await assetClient.snapshot();
-    if (active.current && current === revision.current) setState(value);
-  }
   useEffect(() => {
     active.current = true;
-    function load() {
-      if (busy.current || document.hidden) return;
-      void refresh().catch((e) => {
-        if (active.current) setError(walletError(e));
-      });
-    }
-    load();
-    const timer = setInterval(load, 20_000);
-    window.addEventListener("focus", load);
     return () => {
       active.current = false;
-      clearInterval(timer);
-      window.removeEventListener("focus", load);
     };
   }, []);
   function run(task: () => Promise<void>) {
@@ -100,6 +85,7 @@ function AccountAssets({ activity }: { activity: boolean }) {
     setDetail(null);
     setPreview(value);
     setPreviewAmount(amount);
+    void refresh();
   }
   async function resume(op: AssetOperation, submitted?: Hex) {
     setFeedback("Checking confirmed chain events…");
@@ -116,7 +102,7 @@ function AccountAssets({ activity }: { activity: boolean }) {
       current = await assetClient.resume(op.id);
     }
     if (!active.current) return;
-    setBalance(null);
+    hideBalance();
     setDetail(current);
     setPreview(null);
     setPreviewAmount("");
@@ -209,54 +195,47 @@ function AccountAssets({ activity }: { activity: boolean }) {
   const records = state?.operations || [];
   const filtered = records.filter((item) => filter === "all" || item.kind === filter);
   const shownRecords = activity ? filtered : records.slice(0, 5);
+  const showBridgeFilter =
+    filter === "bridge" || !!assetChainProfile(session.chainId)?.bridgeChain || records.some((item) => item.kind === "bridge");
   const displayNetwork = networkName(session.chainId);
   const gasNotice = publicGasNotice(session.chainId);
   const publicNetwork = Object.values(networks).find((network) => network.id === session.chainId);
+  const setupGuide = publicNetwork
+    ? "/docs/deployments#operations"
+    : session.chainId === 31337 || session.chainId === 31338
+      ? "/docs/developers/local-development#processes"
+      : "/docs/deployments";
 
   return (
     <div className={styles.workspace}>
-      <header className={styles.headingLine}>
-        <div className="pc-intro">
-          <p className="pc-kicker">ZENO App</p>
-          <h1>{activity ? "Activity" : "Assets"}</h1>
-          <p>
-            {activity
-              ? "Track wallet requests and confirmed settlements."
-              : `Manage confidential mock USDC on ${displayNetwork}.`}
-          </p>
-        </div>
-        <button
-          type="button"
-          className="pc-button"
-          disabled={working}
-          onClick={() =>
-            run(async () => {
-              await refresh();
-              setFeedback("Workspace refreshed.");
-            })
-          }
-        >
-          Refresh
-        </button>
+      <header className={styles.pageHeading}>
+        <h1>{activity ? "Activity" : "Assets"}</h1>
+        <span className={styles.networkLabel}>
+          <Icon name="network" />{displayNetwork}
+        </span>
       </header>
-      {!state && !error && (
+      {!state && !syncError && !error && (
         <p className={styles.note} role="status">
           Reading contract configuration…
         </p>
       )}
+      {syncError && (
+        <p className={styles.syncNotice} role="status">{syncError}{state && " Showing the last update."}</p>
+      )}
       {state && !state.available && (
-        <p className="pc-notice">
-          {state.reason || "The asset deployment is unavailable on this network."}{" "}
+        <aside className={styles.availability} aria-label="Asset service status">
+          <Icon name="assets" />
+          <p>{state.reason || "The asset service is unavailable on this network."}</p>
           {records.some((op) => canCancelAssetRequest(state, op)) ? (
             activity ? (
-              "Open a pending request below to review cancellation."
+              <span>Open a pending request below to review cancellation.</span>
             ) : (
               <Link href="/app/activity">Review pending requests in Activity</Link>
             )
           ) : (
-            <Link href="/docs/features#assets">Asset setup guide</Link>
+            <Link href={setupGuide}>Deployment guide <span aria-hidden="true">→</span></Link>
           )}
-        </p>
+        </aside>
       )}
       {(feedback || error) && (
         <div className={error ? styles.alert : styles.feedback} role={error ? "alert" : "status"}>
@@ -319,54 +298,53 @@ function AccountAssets({ activity }: { activity: boolean }) {
         <div className={styles.columns}>
           <section className={styles.portfolio} aria-labelledby="portfolio-heading">
             <div className={styles.balanceCard}>
-              <div className={styles.headingLine}>
-                <h2 id="portfolio-heading">Confidential portfolio</h2>
-                <span className={styles.coin} aria-hidden="true">
-                  <Icon name="security" />
-                </span>
+              <div className={styles.balanceTitle}>
+                <Icon name="security" />
+                <h2 id="portfolio-heading">Confidential balance</h2>
               </div>
-              <p className={styles.assetName}>Confidential mock USDC</p>
               <div className={styles.amount}>
-                <strong aria-label={balance === null ? "Balance hidden" : undefined}>
-                  {balance === null ? "••••••" : displayUnits(balance)}
-                </strong>
+                {balance === null ? (
+                  <strong role="img" aria-label="Balance hidden">••••</strong>
+                ) : (
+                  <strong>{displayUnits(balance)}</strong>
+                )}
                 <span>cUSDC</span>
               </div>
               <button
                 type="button"
                 className={styles.balanceAction}
-                disabled={working || !state?.available}
-                onClick={() =>
-                  balance !== null
-                    ? setBalance(null)
-                    : run(async () => {
-                        const value = await assetClient.reveal();
-                        if (active.current) setBalance(value.units);
-                      })
-                }
+                disabled={balance === null && (working || !state?.available || !!syncError)}
+                onClick={() => balance !== null ? hideBalance() : run(revealBalance)}
               >
                 {balance === null ? "Reveal balance" : "Hide balance"}
               </button>
             </div>
             <div className={styles.ledger}>
-              <dl className="pc-facts">
+              <dl className={styles.accountFacts}>
                 <div>
-                  <dt>Account</dt>
+                  <dt>Public balance</dt>
+                  <dd>{state?.publicUnits != null ? displayUnits(state.publicUnits) + " mock USDC" : "—"}</dd>
+                </div>
+                <div>
+                  <dt>Wallet</dt>
                   <dd>
                     {publicNetwork ? (
-                      <a className={styles.hashLink} href={publicNetwork.explorer + "/address/" + session.address} target="_blank" rel="noreferrer">
-                        <code>{session.address}</code>
+                      <a
+                        className={styles.hashLink}
+                        title={session.address}
+                        aria-label={`View wallet ${session.address} on the explorer`}
+                        href={publicNetwork.explorer + "/address/" + session.address}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <code>{shortHex(session.address)}</code> <span aria-hidden="true">↗</span>
                       </a>
                     ) : (
-                      <code>{session.address}</code>
+                      <code title={session.address}>{shortHex(session.address)}</code>
                     )}
                   </dd>
                 </div>
-                <div>
-                  <dt>Network</dt>
-                  <dd>{displayNetwork}</dd>
-                </div>
-                {state && <div><dt>Mock asset service</dt><dd>{mockAssetStatus(state)}</dd></div>}
+                {state?.available && <div><dt>Asset service</dt><dd>{mockAssetStatus(state)}</dd></div>}
                 {publicNetwork?.testnet && (
                   <div>
                     <dt>Gas</dt>
@@ -377,10 +355,6 @@ function AccountAssets({ activity }: { activity: boolean }) {
                     </dd>
                   </div>
                 )}
-                <div>
-                  <dt>Public balance</dt>
-                  <dd>{state?.publicUnits != null ? displayUnits(state.publicUnits) + " mock USDC" : "—"}</dd>
-                </div>
                 {state?.allowance != null && (
                   <div>
                     <dt>Vault allowance</dt>
@@ -418,8 +392,8 @@ function AccountAssets({ activity }: { activity: boolean }) {
               )}
             </div>
             <p className={styles.trust}>
-              The development operator manages the decryption key.{" "}
-              <Link href="/docs/features#assets">How ZENO Assets works ↗</Link>
+              The asset key service can read your mock USDC balance.{" "}
+              <Link href="/docs/assets#disclosure">Balance privacy</Link>
             </p>
           </section>
           <OperationForm
@@ -450,7 +424,7 @@ function AccountAssets({ activity }: { activity: boolean }) {
                 <option value="all">All operations</option>
                 <option value="shield">Shield</option>
                 <option value="send">Send</option>
-                <option value="bridge">Bridge</option>
+                {showBridgeFilter && <option value="bridge">Bridge</option>}
                 <option value="unshield">Unshield</option>
               </select>
             </label>
@@ -473,11 +447,9 @@ function AccountAssets({ activity }: { activity: boolean }) {
           />
         ) : (
           <p className={styles.empty}>
-            {state?.available
-              ? "No matching operations for this wallet."
-              : state
-                ? "Activity is unavailable on this network."
-                : "Loading activity…"}
+            {state
+              ? records.length ? "No operations match this filter." : "No activity to display for this wallet."
+              : syncError ? "Waiting for the asset service." : "Loading activity…"}
           </p>
         )}
       </section>

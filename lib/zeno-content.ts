@@ -30,7 +30,7 @@ export const backends = {
 
 export type Backend = keyof typeof backends;
 
-export const sdkExample = `import { connectProtocolClient } from "@/lib/sdk/client";
+export const sdkExample = `import { connectProtocolClient } from "@zenoresearchlab/sdk";
 
 const client = await connectProtocolClient();
 const payload = await client.encrypt(17, 25, "add");

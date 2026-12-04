@@ -62,7 +62,7 @@ The asset suites cover canonical deposits and cancellations, exact approvals, si
 | Contracts and deployment | `contracts/LocalConfidentialAsset.sol`, `lib/contracts/asset-artifacts.json`, `scripts/compile-local-contracts.mjs`, `scripts/gateway-local.mjs`, `scripts/deploy-asset-pair.mjs`, `scripts/assets-local.ts` |
 | Engine and disclosure | `lib/engine/bfv.ts`, `lib/assets/asset-*.ts`, `scripts/asset-kms.ts` |
 | Gateway and database | `lib/gateway/transport.ts`, `lib/assets/contracts.ts`, `domain.ts`, `service.ts`, `store.ts`, `types.ts`, `scripts/assets-relay.ts`, `app/api/protocol/assets/route.ts` |
-| Browser integration | `lib/sdk/assets.ts`, `lib/sdk/client.ts`, `components/assets/`, `components/protocol/shell.tsx`, `components/protocol/sdk.tsx`, `app/app/`, `app/docs/` |
+| Browser integration | `packages/sdk/zeno-sdk/src/assets.ts`, `packages/sdk/zeno-sdk/src/client.ts`, `components/assets/`, `components/protocol/shell.tsx`, `components/protocol/sdk.tsx`, `app/app/`, `app/docs/` |
 | Tests | `tests/assets-e2e.test.mjs`, `tests/asset-contracts.test.mjs`, `tests/asset-crypto.test.mjs`, `tests/asset-sdk.test.mjs`, `tests/asset-relay.test.mjs`, `tests/gateway.test.mjs` |
 
 ### Robinhood Chain deployment and trust

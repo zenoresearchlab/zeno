@@ -8,6 +8,7 @@ export type ActivityKind = "push" | "force_push" | "branch_creation" | "branch_d
 export type ChangeEntry = {
   id: string;
   title: string;
+  description?: string;
   ref: string | null;
   occurredAt: string;
   sha: string | null;

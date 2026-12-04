@@ -86,7 +86,7 @@ export function SiteHeader({ currentPage }: { currentPage?: "docs" | "changelog"
     <div className={styles.actions}>
       <OfficialXLink className={styles.social} />
       <GitHubLink className={styles.github} />
-      <Link className={styles.dashboard} href="/dashboard" onClick={() => setMobileOpen(false)}>Open dashboard</Link>
+      <Link className={styles.dashboard} href="/dashboard" onClick={() => setMobileOpen(false)}>Open Console</Link>
       <button ref={toggle} type="button" className={styles.toggle} aria-label={mobileOpen ? "Close navigation" : "Open navigation"} aria-controls="main-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}>
         <span /><span />
       </button>

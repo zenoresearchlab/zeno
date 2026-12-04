@@ -2,6 +2,29 @@
   "branch": "main",
   "commits": [
     {
+      "sha": "6702082c376709f66f5d88df5e9fe5e42ed01386",
+      "occurredAt": "2026-12-04T21:46:08+08:00",
+      "title": "feat(assets): add Groth16 proofs for the Robinhood USDG vault",
+      "description": "Add a USDG vault candidate with a Groth16 prover and Solidity verifier\nfor Shield, confidential transfers, and Unshield. Each transfer requires\nmatching debit and credit proofs and the recipient's approval.\n\n- Test the full two-wallet flow on an isolated EVM, from deposit to redemption.\n- Add a read-only mainnet token check and an unsigned deployment planner.\n- Enforce mock-asset admission limits and log balance and transfer disclosures.\n- Reorganize the docs portal and document implemented features in readme.txt.\n\nThe USDG vault has no mainnet deployment yet. The app still uses mock USDC."
+    },
+    {
+      "sha": "c2abdac5a9a70b9c214a0b06557530e41534d0d8",
+      "occurredAt": "2026-12-03T22:22:10+08:00",
+      "title": "Update Zeno"
+    },
+    {
+      "sha": "00caad150b99531a4a559084a1692d1d2c217a79",
+      "occurredAt": "2026-12-02T19:27:58+08:00",
+      "title": "feat(assets): add confidential mock USDC support for Robinhood Chain",
+      "description": "Implement Shield, Send, and Unshield for mock USDC on Robinhood Chain.\nAdd mainnet and testnet deployment tooling with wallet approval, gas\nestimates, and contract verification after finality.\n\nExpose asset activity and pending settlements in the dashboard. Let the\noperator review and sign settlements directly from their wallet.\n\nVerify the asset flows on local EVMs configured with Robinhood chain IDs.\nMainnet deployment remains pending."
+    },
+    {
+      "sha": "a56dd845d239b086a90a6d75a5737f8e50a0d324",
+      "occurredAt": "2026-12-02T11:07:35+08:00",
+      "title": "fix(dashboard): fix instant navigation and match landing page colors",
+      "description": "- Apply the landing page palette to dashboard panels, navigation, forms,\n  and the Privy wallet picker.\n- Fix Next.js instant route validation while keeping workspace content\n  behind wallet authentication.\n- Preserve the active session and current dashboard page on refresh.\n\nVerified all 21 workspace routes as a guest and a signed-in user."
+    },
+    {
       "sha": "9aee96a6d614f7fb16ef2f5bd598d82f03aee65a",
       "occurredAt": "2026-12-01T04:43:22+08:00",
       "title": "Initial commit"

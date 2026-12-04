@@ -10,9 +10,10 @@ The [local protocol documentation](http://localhost:3000/docs) covers the four c
 
 ## Run the dashboard
 
-Use Node.js 24 with native SQLite support and an EVM wallet that supports signing messages. Run these commands from the repository root.
+Use Node.js 24 with native SQLite support and an EVM wallet that supports signing messages. From the repository root, initialize the SDK submodule before installing dependencies.
 
 ```sh
+git submodule update --init -- packages/sdk/zeno-sdk
 npm ci
 npm run dev:testnet
 ```
@@ -69,7 +70,7 @@ These chains are disposable. Each restart creates a new deployment. Keep the boo
 | Gateway | Encrypt inputs, quote source gas, sign a source transaction, verify a domain-bound source event, deliver to the receiver, record the encrypted result and inspect a wallet’s history. |
 | Engine | Encrypt two unsigned 8-bit inputs in the browser, evaluate one BFV addition, subtraction or multiplication on the server, and decrypt the signed integer result in the original tab. |
 | Contracts | Deploy and inspect local CrossChainReceiver and EncryptedCounter contracts. Inspect registered result digests, contract state and permissions. Token and auction interfaces are design references. |
-| SDK | Import `connectProtocolClient` from `@/lib/sdk/client` inside this application. The browser client shares the wallet session, encryption context, gateway requests and contract readers used by the dashboard. The Console examples are at `/dashboard/sdk`. The public method and HTTP reference is at `/docs/developers/api-reference`. |
+| SDK | Import `connectProtocolClient` from `@zenoresearchlab/sdk` in a browser on the workspace origin. The app uses the same package for wallet sessions, asset reads, encryption and transaction review. See the [SDK build and browser example](https://github.com/zenoresearchlab/zeno-sdk#readme) or open `/docs/developers/api-reference` for method signatures. |
 
 Overview counts and history come from the signed-in wallet’s records. The network panel checks RPC identity and the latest block. Public mainnet (4663) and testnet (46630) use Robinhood’s documented configuration. Confidential messaging is enabled only on the verified local pair. [Robinhood Chain network configuration](https://docs.robinhood.com/chain/connecting/)
 
@@ -122,7 +123,7 @@ The gateway integration test requires Anvil. It launches two temporary local nod
 | Authenticated protocol APIs and storage | `app/api/protocol/`, `lib/protocol/` |
 | Encryption, evaluation and disclosure | `lib/engine/` |
 | Gateway, manifests and contract reads | `lib/gateway/`, `lib/contracts/`, `contracts/`, `scripts/gateway-local.mjs` |
-| Browser SDK | `lib/sdk/client.ts` |
+| Browser SDK and standalone example | [packages/sdk/zeno-sdk](packages/sdk/zeno-sdk) |
 | Public narrative, 3D illustration and documentation | `app/page.tsx`, `app/engine-model.tsx`, `app/docs/` |
 
 The landing hero follows encryption, computation and disclosure. Drag it or use the arrow keys to rotate, and press Home to reset. An isometric fallback is available while WebGL loads. Existing photograph credits are in `public/images/CREDITS.md`.
