@@ -297,7 +297,7 @@ test(profile + " settles encrypted faucet assets end to end", async (t) => {
       const returned = await login(alice);
       assert.deepEqual((await snapshot(returned)).operations, active.operations);
     });
-    for (const outage of ["no operator gas", "sponsorship withdrawn"]) {
+    for (const outage of ["no operator gas", "sponsorship withdrawn", "unreconciled custody"]) {
       await t.test("owner recovers a pending Shield with " + outage, async () => {
         process.env.ZENO_ASSET_OPERATOR_MODE = "wallet";
         const operatorGas = await node.client.getBalance({ address: operator.address });
@@ -331,11 +331,19 @@ test(profile + " settles encrypted faucet assets end to end", async (t) => {
         try {
           if (outage === "no operator gas") {
             await node.client.request({ method: "anvil_setBalance", params: [operator.address, "0x0"] });
-          } else {
+          } else if (outage === "sponsorship withdrawn") {
             process.env.ZENO_ASSET_ALLOWED_WALLETS = [operator.address, bob.address].join(",");
+          } else {
+            // The fixture reports more pending deposits than the vault holds.
+            rpc.setPendingDepositReport(vaultBefore + units + 1n);
           }
           const paused = await snapshot(A);
           assert.equal(paused.available, false);
+          if (outage === "unreconciled custody") {
+            assert.match(paused.reason, /custody/);
+            assert.equal(paused.custody, undefined);
+            await assert.rejects(act(O, { action: "operatorQuote", id: operation.id }), /custody is inconsistent/);
+          }
           const tracked = paused.operations.find((item) => item.id === operation.id);
           assert.equal(tracked?.sourceTx, source.transactionHash);
           await assert.rejects(act(B, { action: "cancel", id: operation.id }), /originating wallet/);
@@ -356,6 +364,7 @@ test(profile + " settles encrypted faucet assets end to end", async (t) => {
           assert.equal(recorded.settlementTx, refund.transactionHash);
           assert.deepEqual(await readBalances(), balancesBefore);
         } finally {
+          rpc.setPendingDepositReport(null);
           rpc.setFinalized(null);
           if (outage === "no operator gas")
             await node.client.request({ method: "anvil_setBalance", params: [operator.address, toHex(operatorGas)] });

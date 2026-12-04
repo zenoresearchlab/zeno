@@ -4,6 +4,10 @@ ZENO connects a wallet-authenticated cross-chain request to computation on encry
 
 **Connect everything. Reveal only what's necessary.**
 
+The V2 engineering review covers reserve reconciliation, mock-asset admission controls, disclosure logging and a two-wallet bridge round trip. [Engineering audit](docs/development/protocol-v2-audit.md) · [Implementation and test report](docs/development/protocol-v2-report.md) · [Cryptographic inventory](docs/security/post-quantum-architecture.md) · [Swap design](docs/development/confidential-swap.md)
+
+The [local protocol documentation](http://localhost:3000/docs) covers the four components, the two encryption contexts and the trust assumptions for each network. Start with the [SDK quickstart](http://localhost:3000/docs/developers/quickstart) or check [networks and deployments](http://localhost:3000/docs/deployments).
+
 ## Run the dashboard
 
 Use Node.js 24 with native SQLite support and an EVM wallet that supports signing messages. Run these commands from the repository root.
@@ -16,6 +20,10 @@ npm run dev:testnet
 Open [ZENO App](http://localhost:3000/app) to use confidential assets, or [ZENO Console](http://localhost:3000/dashboard) to inspect the protocol. Use **Connect Wallet** and sign the one-time wallet message. Both applications share the Privy connection, session and network configuration. The landing page, documentation and changelog remain public.
 
 The testnet launcher selects Robinhood Testnet (46630). Use **Testnet** or **Mainnet** in the dashboard header to switch your wallet and sign in on that network. Start `npm run assets:relay:testnet` in another terminal to index the testnet installation. Shield, Send and Unshield unlock once its deployment is verified and the operator is ready. [Run the testnet trial](docs/robinhood-deployment.md#try-the-dashboard-on-testnet)
+
+## Robinhood Mainnet USDG candidate
+
+The first real-value target is a single-chain vault for native Paxos USDG. A development prover and Solidity verifier support Shield, confidential transfer and Unshield. The end-to-end test verifies real Groth16 proofs against the vault with a test token. Production parameters, independent review, wallet recovery and a verified mainnet installation are outstanding. The active App uses its existing mock-token profile. [Run the proof workflow](proofs/usdg/README.md) · [Production preparation and custody model](docs/robinhood-deployment.md#native-usdg-vault)
 
 ## Try ZENO Assets
 
@@ -61,7 +69,7 @@ These chains are disposable. Each restart creates a new deployment. Keep the boo
 | Gateway | Encrypt inputs, quote source gas, sign a source transaction, verify a domain-bound source event, deliver to the receiver, record the encrypted result and inspect a wallet’s history. |
 | Engine | Encrypt two unsigned 8-bit inputs in the browser, evaluate one BFV addition, subtraction or multiplication on the server, and decrypt the signed integer result in the original tab. |
 | Contracts | Deploy and inspect local CrossChainReceiver and EncryptedCounter contracts. Inspect registered result digests, contract state and permissions. Token and auction interfaces are design references. |
-| SDK | Import `connectProtocolClient` from `@/lib/sdk/client` inside this application. The browser client shares the wallet session, encryption context, gateway requests and contract readers used by the dashboard. Examples and the API reference are at `/dashboard/sdk`. |
+| SDK | Import `connectProtocolClient` from `@/lib/sdk/client` inside this application. The browser client shares the wallet session, encryption context, gateway requests and contract readers used by the dashboard. The Console examples are at `/dashboard/sdk`. The public method and HTTP reference is at `/docs/developers/api-reference`. |
 
 Overview counts and history come from the signed-in wallet’s records. The network panel checks RPC identity and the latest block. Public mainnet (4663) and testnet (46630) use Robinhood’s documented configuration. Confidential messaging is enabled only on the verified local pair. [Robinhood Chain network configuration](https://docs.robinhood.com/chain/connecting/)
 
@@ -77,6 +85,8 @@ Older educational tools remain accessible through their existing `/app/*` routes
 | `ZENO_LOCAL_CHAINS=1` | Expose the two loopback development networks to the dashboard. |
 | `ZENO_LOCAL_SOURCE_PORT`, `ZENO_LOCAL_DESTINATION_PORT` | Optional distinct ports for the disposable EVMs. Set identical values in both terminals. Defaults are 8545 and 8546. |
 | `ZENO_GATEWAY_MANIFEST` | Override the local route manifest location for both the bootstrap and server. Defaults to `.zeno/local-route.json`. |
+| `ZENO_ASSET_ADMISSION_MODE` | Defaults to `open`. Set `exit-only` to pause new Shield, Send and outward Bridge requests through the service. Users can still return to their own wallet on the custody chain and redeem. |
+| `ZENO_ASSET_MAX_SHIELD_UNITS` | Per-request application limit in six-decimal mock token base units. For example, `250000000` admits up to 250 mock USDC. Defaults to the contract ceiling of `10000000000`. Zero closes new deposits. |
 
 The local relay uses the disposable destination node’s unlocked development account. Keep these RPCs on loopback. A public deployment needs a production transport, provisioned endpoints, appropriate finality rules, durable storage and a separately secured operator.
 

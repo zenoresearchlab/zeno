@@ -1,0 +1,11 @@
+node_modules/
+artifacts/
+*.ptau
+*.zkey
+*.r1cs
+*.wtns
+*.wasm
+GeneratedGroth16Verifier.sol
+vkey.json
+verifier.json
+manifest.json

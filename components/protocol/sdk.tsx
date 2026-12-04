@@ -100,6 +100,6 @@ export function SdkPanel() {
       {Object.keys(samples).map(s=><option key={s}>{s}</option>)}</select></label><Snippet key={sample} code={samples[sample]} /></section>}
     {tab==="API Reference" && <section className="pc-panel"><h2>Browser client methods</h2><dl className="pc-facts">
       {api.map(([method,description])=><div key={method}><dt><code>{method}</code></dt><dd>{description}</dd></div>)}</dl></section>}
-    <div className="pc-resource-links"><Link href="/docs#proposed-sdk">Developer documentation</Link><a href={repositoryUrl} target="_blank" rel="noreferrer">GitHub repository</a></div>
+    <div className="pc-resource-links"><Link href="/docs/developers/sdk">Developer documentation</Link><a href={repositoryUrl} target="_blank" rel="noreferrer">GitHub repository</a></div>
   </div>;
 }

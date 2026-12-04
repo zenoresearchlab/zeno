@@ -24,10 +24,10 @@ export const stages = [
 ];
 
 export const foundations = [
-  { title: "Fully Homomorphic Encryption", action: "Compute", role: "The Engine uses Microsoft SEAL’s BFV scheme to add, subtract, or multiply two encrypted unsigned 8-bit inputs.", status: "Experimental BFV runtime", href: "/docs#backend-fhe" },
-  { title: "Zero-Knowledge Proofs", action: "Verify", role: "A proof could establish a defined claim, such as a value being in range, without publishing the underlying value.", status: "Proof integration planned", href: "/docs#backend-zkp" },
-  { title: "Multi-Party Computation", action: "Coordinate", role: "A threshold of independent key holders could cooperate on authorized decryption. The design depends on how many holders can collude or go offline.", status: "Key custody in research", href: "/docs#backend-mpc" },
-  { title: "Cross-chain Messaging", action: "Connect", role: "A destination needs evidence of the source chain, sender, and message identity before it can accept an encrypted request.", status: "Local EVM route", href: "/docs#cross-chain-messaging" },
+  { title: "Fully Homomorphic Encryption", action: "Compute", role: "The Engine uses Microsoft SEAL’s BFV scheme to add, subtract, or multiply two encrypted unsigned 8-bit inputs.", status: "Experimental BFV runtime", href: "/docs/cryptography#fully-homomorphic-encryption" },
+  { title: "Zero-Knowledge Proofs", action: "Verify", role: "A proof could establish a defined claim, such as a value being in range, without publishing the underlying value.", status: "Proof integration planned", href: "/docs/security#execution-verification" },
+  { title: "Multi-Party Computation", action: "Coordinate", role: "A threshold of independent key holders could cooperate on authorized decryption. The design depends on how many holders can collude or go offline.", status: "Key custody in research", href: "/docs/research#distributed-keys" },
+  { title: "Cross-chain Messaging", action: "Connect", role: "A destination needs evidence of the source chain, sender, and message identity before it can accept an encrypted request.", status: "Local EVM route", href: "/docs/protocol/gateway#lifecycle" },
 ];
 
 export const applications = [

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/dashboard/ui";
 import { useConsole } from "./shell";
+import { observedStatus } from "@/lib/protocol/capabilities";
 
 const parts = [
   { name: "Gateway", icon: "network", role: "Confidential cross-chain communication." },
@@ -38,7 +39,7 @@ export function NetworkConnectivity() {
       return <tr key={network.id}><td>{network.name}</td><td><code>{network.id}</code></td>
         <td>{probe?.block && network.explorer ? <a href={`${network.explorer}/block/${probe.block}`} target="_blank" rel="noreferrer">{probe.block}</a>
           : probe ? probe.block || "Unavailable" : "Checking"}</td>
-        <td>{overview ? endpoint ? "Experimental · local" : "Unavailable" : "Checking"}</td>
+        <td>{overview ? observedStatus(Boolean(endpoint), "Local Only") : "Checking"}</td>
         <td>{endpoint ? <code title={endpoint}>{endpoint.slice(0, 8)}…{endpoint.slice(-6)}</code> : "—"}</td></tr>;
     })}</tbody>
   </table></div>;
@@ -65,10 +66,10 @@ export function ProtocolOverview() {
         <li key={event.id}><Link href={event.href}><strong>{event.title}</strong><span>{event.status} · {new Date(event.at).toLocaleString()}</span></Link></li>)}</ul>
         : <div className="pc-empty">{overview ? "No protocol activity for this wallet yet." : "Awaiting workspace records."}</div>}</section>
       <section className="pc-panel"><h2>Protocol status</h2><dl className="pc-facts">
-        <div><dt>Gateway transport</dt><dd>{overview ? overview.gateway.available ? "Local relay available" : "Unavailable" : "Checking"}</dd></div>
-        <div><dt>BFV evaluator</dt><dd>{overview ? overview.engineAvailable ? "Available" : "Unavailable" : "Checking"}</dd></div>
-        <div><dt>Contract endpoints</dt><dd>{overview ? overview.gateway.available ? "Verified on local chains" : "No verified route" : "Checking"}</dd></div>
-        <div><dt>Client SDK</dt><dd>Repository module</dd></div>
+        <div><dt>Gateway transport</dt><dd>{overview ? observedStatus(overview.gateway.available, "Local Only") : "Checking"}</dd></div>
+        <div><dt>BFV evaluator</dt><dd>{overview ? observedStatus(overview.engineAvailable, "Experimental") : "Checking"}</dd></div>
+        <div><dt>Contract endpoints</dt><dd>{overview ? observedStatus(overview.gateway.available, "Local Only") : "Checking"}</dd></div>
+        <div><dt>Repository SDK</dt><dd>Available</dd></div>
       </dl>{overview && <small className="pc-muted">Checked {new Date(overview.checkedAt).toLocaleTimeString()}</small>}</section>
     </div>
   </div>;

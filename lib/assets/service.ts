@@ -14,6 +14,7 @@ import {
   type Hex,
 } from "viem";
 import { matchesAssetNetwork, selectedPublicAssetChain } from "./network-mode";
+import { checkAssetAdmission, readAssetAdmissionPolicy } from "./admission-policy";
 import {
   getPublicOperatorAccess,
   isRobinhoodChain,
@@ -33,8 +34,10 @@ import {
   assetAbi,
   assetClient,
   assetEndpoint,
+  checkShieldCapacity,
   quoteAssetTransaction,
   quoteWalletSettlement,
+  readCustodyAccounting,
   writeAssetSettlement,
   assetEventTx,
   assetOperator,
@@ -54,6 +57,7 @@ import {
 } from "./types";
 import {
   assetDb,
+  auditBalanceRead,
   byId,
   byNonce,
   history,
@@ -61,6 +65,7 @@ import {
   publicOperation,
   readCipher,
   recordCipher,
+  recordTransferAccess,
   type AssetRow,
 } from "./store";
 
@@ -152,6 +157,7 @@ export async function assetSnapshot(session: AssetSession): Promise<AssetSnapsho
     canClaim: false,
     decimals: 6,
     maxUnits: String(maxAssetUnits),
+    admission: readAssetAdmissionPolicy(),
     operations: [],
   };
   if (selected !== null && session.chainId !== selected)
@@ -183,6 +189,11 @@ export async function assetSnapshot(session: AssetSession): Promise<AssetSnapsho
   if (isWalletOperator(route, session)) base.operatorRequests = operatorQueue(deployment, wallet);
   if (!matchesAssetNetwork(session.chainId))
     return { ...base, reason: "Switch to Local source or Local destination to use mock assets." };
+  try {
+    base.custody = await readCustodyAccounting(route);
+  } catch {
+    return { ...base, reason: "Canonical mock asset custody could not be verified. Settlement is paused." };
+  }
   if (session.chainId === route.sourceChain) {
     const contract = { address: route.assets.token, abi: tokenAbi } as const;
     const client = assetClient(route.sourceChain);
@@ -212,7 +223,10 @@ async function quote(route: AssetRoute, row: AssetRow): Promise<PreparedAsset> {
   const operation = publicOperation(row),
     result = { operation, quote: null, approval: null };
   if (row.source_tx || row.submitted_tx || row.status !== "awaiting wallet") return result;
+  checkAssetAdmission(readAssetAdmissionPolicy(), row.kind, row.chain === route.sourceChain,
+    row.recipient === row.owner, BigInt(row.public_units));
   const endpoint = assetEndpoint(route, row.chain);
+  const custody = await readCustodyAccounting(route);
   if (row.kind === "shield") {
     const c = { abi: tokenAbi, address: route.assets.token } as const,
       client = assetClient(row.chain);
@@ -221,6 +235,7 @@ async function quote(route: AssetRoute, row: AssetRow): Promise<PreparedAsset> {
       client.readContract({ ...c, functionName: "allowance", args: [row.owner, endpoint] }),
     ]);
     const units = BigInt(row.public_units);
+    checkShieldCapacity(custody, units);
     if (balance < units) throw new Error("Insufficient public mock USDC.");
     if (allowance < units)
       return {
@@ -275,6 +290,8 @@ export async function prepareAsset(session: AssetSession, input: Input) {
   const tag = keccak256(stringToHex(custody ? publicUnits : (input.sealed as string)));
   let row = byNonce(deployment, chain, owner, nonce);
   if (!row) {
+    checkAssetAdmission(readAssetAdmissionPolicy(), kind, chain === route.sourceChain,
+      recipient === owner, BigInt(publicUnits));
     const amount = custody
       ? await publicAssetAmount(BigInt(publicUnits), binding)
       : await admitAssetAmount(binding, input.sealed as string);
@@ -362,6 +379,7 @@ async function settlementArgs(route: AssetRoute, row: AssetRow) {
 }
 async function destinationSettlement(route: AssetRoute, row: AssetRow) {
   const dest = peer(row.chain);
+  await readCustodyAccounting(route);
   const [prev, next] = await transition(route, dest, row.recipient, amountOf(row), "credit");
   return assetOperator(dest, route).writeContract({
     chain: null,
@@ -628,18 +646,17 @@ export async function assetAction(session: AssetSession, token: string, input: I
       if (row.owner !== wallet) throw new Error("Asset request unavailable.");
       return { units: row.public_units };
     }
-    return {
-      units: await revealAssetAmount(token, row.owner, row.chain, amountOf(row), row.binding, row.id),
-    };
+    const units = await revealAssetAmount(token, row.owner, row.chain, amountOf(row), row.binding, row.id);
+    recordTransferAccess(row, wallet, session.chainId, { event: "amount_read" });
+    return { units };
   }
   if (input.action === "grant" || input.action === "revoke") {
     const row = selectRow(route, input.id),
       reader = address(input.reader);
     if (row.owner !== wallet || row.status !== "completed" || (row.kind !== "send" && row.kind !== "bridge"))
       throw new Error("Only the originating wallet may grant disclosure for a completed Send or Bridge.");
-    const db = assetDb();
     if (input.action === "revoke")
-      db.prepare("DELETE FROM asset_grants WHERE operation_id=? AND reader=?").run(row.id, reader);
+      recordTransferAccess(row, wallet, session.chainId, { event: "revoke", reader });
     else {
       const expires = Number(input.expiresAt),
         now = Date.now();
@@ -650,24 +667,18 @@ export async function assetAction(session: AssetSession, token: string, input: I
         expires > now + 30 * 86400000
       )
         throw new Error("Choose a transfer amount grant expiring within 30 days.");
-      db.prepare(
-        `INSERT INTO asset_grants VALUES(?,?,?,?) ON CONFLICT(operation_id,reader)
-        DO UPDATE SET expires_at=excluded.expires_at, purpose=excluded.purpose`,
-      ).run(row.id, reader, input.purpose, expires);
+      recordTransferAccess(row, wallet, session.chainId, { event: "grant", reader, expiresAt: expires });
     }
     return { ok: true };
   }
   const chain = chainOf(session);
   if (input.action === "context") return getAssetPublicContext();
-  if (input.action === "reveal")
-    return {
-      units: await revealAssetBalance(
-        token,
-        wallet,
-        chain,
-        (await previous(route, chain, wallet, true)).body,
-      ),
-    };
+  if (input.action === "reveal") {
+    const state = await previous(route, chain, wallet, true);
+    const units = await revealAssetBalance(token, wallet, chain, state.body);
+    auditBalanceRead(deploymentId(route), chain, wallet, state.ref);
+    return { units };
+  }
   if (input.action === "faucet" && chain === route.sourceChain)
     return quoteAssetTransaction(chain, {
       from: wallet,

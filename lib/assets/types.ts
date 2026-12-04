@@ -4,6 +4,7 @@ import type { Address, Hex, TransactionQuote } from "../gateway/types";
 export const assetKinds = ["shield", "send", "bridge", "unshield"] as const;
 export type AssetKind = (typeof assetKinds)[number];
 export type AssetChain = 31337 | 31338 | 4663 | 46630;
+export type AssetAdmissionPolicy = { mode: "open" | "exit-only"; maxShieldUnits: string };
 export type AssetStatus = "awaiting wallet" | "pending" | "in transit" | "completed" | "failed" | "cancelled";
 export type AssetOperation = {
   id: Hex;
@@ -19,6 +20,17 @@ export type AssetOperation = {
   createdAt: string;
   updatedAt: string;
   error: string | null;
+};
+export type CustodyAccounting = {
+  chain: AssetChain;
+  blockNumber: string;
+  blockHash: Hex;
+  escrowUnits: string;
+  backingUnits: string;
+  pendingDepositUnits: string;
+  surplusUnits: string;
+  shieldHeadroomUnits: string;
+  maxBackingUnits: string;
 };
 export type AssetSnapshot = {
   available: boolean;
@@ -38,6 +50,8 @@ export type AssetSnapshot = {
   canClaim: boolean;
   decimals: 6;
   maxUnits: string;
+  admission?: AssetAdmissionPolicy;
+  custody?: CustodyAccounting;
   operations: AssetOperation[];
 };
 export type PreparedAsset = {

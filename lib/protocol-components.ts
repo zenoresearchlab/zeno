@@ -1,7 +1,8 @@
-/** The four components of the proposed ZENO protocol architecture. */
+/** The four components of the ZENO protocol architecture. */
 export const protocolComponents = [
   {
     name: "ZENO Engine",
+    docs: "/docs/protocol/engine",
     description: "The runtime for Fully Homomorphic Encryption (FHE).",
     responsibilities: [
       "Add, subtract, and multiply encrypted integers",
@@ -11,6 +12,7 @@ export const protocolComponents = [
   },
   {
     name: "ZENO Contracts",
+    docs: "/docs/developers/contracts",
     description: "Libraries for Confidential Smart Contracts.",
     responsibilities: [
       "Reference encrypted state from contracts",
@@ -20,6 +22,7 @@ export const protocolComponents = [
   },
   {
     name: "ZENO Gateway",
+    docs: "/docs/protocol/gateway",
     description: "The coordination layer for chains and computation.",
     responsibilities: [
       "Route messages and coordinate authentication and verification",
@@ -29,6 +32,7 @@ export const protocolComponents = [
   },
   {
     name: "ZENO SDK",
+    docs: "/docs/developers/sdk",
     description: "Client APIs and libraries for application developers.",
     responsibilities: [
       "Encrypt inputs on the client",

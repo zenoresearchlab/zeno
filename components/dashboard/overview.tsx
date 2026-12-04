@@ -96,7 +96,7 @@ export function WorkspaceArchitecture() {
       <ul className={styles.pipeline} aria-label="Core protocol components">
         {protocolComponents.map((component, index) => (
           <li key={component.name}>
-            <Link href={`/docs#${component.name.toLowerCase().replaceAll(" ", "-")}`}>
+            <Link href={component.docs}>
               <span className={styles.node} data-core={component.name === "ZENO Engine"}><Icon name={componentIcons[component.name]} /></span>
               <strong className={styles.stageName}>{component.name}</strong>
               <span className={styles.componentDescription}>{component.description}</span>

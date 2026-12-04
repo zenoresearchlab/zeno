@@ -17,6 +17,6 @@ export function ProtocolSettings() {
       <div><dt>Expires</dt><dd><time dateTime={expiresAt}>{dateTime(expiresAt)} WITA</time></dd></div>
     </dl><button className="pc-button" onClick={() => void disconnect()}>Disconnect Wallet</button></section>
     <section className="pc-panel"><h2>Network connections</h2><NetworkConnectivity /><button className="pc-button" onClick={refresh}>Check connections</button></section>
-    <p className="pc-muted"><Link href="/docs#trust-assumptions">Protocol trust assumptions</Link> · <Link href="/docs/features">Dashboard feature guide</Link></p>
+    <p className="pc-muted"><Link href="/docs/security#actors">Protocol trust assumptions</Link> · <Link href="/docs/features">Dashboard feature guide</Link></p>
   </div>;
 }

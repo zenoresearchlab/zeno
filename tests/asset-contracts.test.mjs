@@ -14,6 +14,9 @@ import {
   assetEndpoint,
   assetRequestId,
   assetEventTx,
+  readCustodyAccounting,
+  checkShieldCapacity,
+  writeAssetSettlement,
 } from "../lib/assets/contracts.ts";
 
 const amount = (tokens) => BigInt(tokens) * 1_000_000n;
@@ -107,6 +110,32 @@ describe("local confidential asset contracts", () => {
     await settle(31337, shield.id, zeroHash, committed);
     return committed;
   }
+
+  it("accounts for direct donations separately from pending deposits and issued backing", async () => {
+    const [, alice] = accounts;
+    await deposit(alice);
+    await write(31337, token(), "transfer", [route.assets.canonical, 3n], alice);
+    const pending = await request(31337, alice, 0, alice, 11n);
+    const custody = await readCustodyAccounting(route);
+    assert.equal(custody.chain, 31337);
+    assert.equal((await pair.source.client.getBlock({ blockNumber: BigInt(custody.blockNumber) })).hash, custody.blockHash);
+    assert.equal(custody.escrowUnits, "14");
+    assert.equal(custody.backingUnits, "0");
+    assert.equal(custody.pendingDepositUnits, "11");
+    assert.equal(custody.surplusUnits, "3");
+    const headroom = amount(10_000) - 11n;
+    assert.equal(custody.shieldHeadroomUnits, headroom.toString());
+    checkShieldCapacity(custody, headroom);
+    assert.throws(() => checkShieldCapacity(custody, headroom + 1n), /issuance capacity/);
+
+    const tx = await writeAssetSettlement(route, 31337, [pending.id, zeroHash, ref(), zeroHash, zeroHash]);
+    assert.equal((await pair.source.client.waitForTransactionReceipt({ hash: tx })).status, "success");
+    const credited = await readCustodyAccounting(route);
+    assert.equal(credited.pendingDepositUnits, "0");
+    assert.equal(credited.backingUnits, "11");
+    assert.equal(credited.surplusUnits, "3");
+    assert.equal(credited.shieldHeadroomUnits, custody.shieldHeadroomUnits);
+  });
 
   it("escrows exact allowance, supports reclaim before credit, and forbids reuse of a settled request", async () => {
     const alice = accounts[1],
@@ -247,5 +276,10 @@ describe("local confidential asset contracts", () => {
       }),
       /custody capacity/,
     );
+    assert.equal((await readCustodyAccounting(route)).shieldHeadroomUnits, "0");
+    const exit = await request(31337, alice, 3, alice, 1n);
+    const exitTx = await writeAssetSettlement(route, 31337, [exit.id, next, ref(), zeroHash, zeroHash]);
+    assert.equal((await pair.source.client.waitForTransactionReceipt({ hash: exitTx })).status, "success");
+    assert.equal((await readCustodyAccounting(route)).shieldHeadroomUnits, "1");
   });
 });

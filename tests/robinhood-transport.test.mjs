@@ -13,6 +13,7 @@ import {
   verifiedAssetRoute,
   writeAssetSettlement,
   quoteWalletSettlement,
+  readCustodyAccounting,
 } from "../lib/assets/contracts.ts";
 import {
   robinhoodClient,
@@ -110,8 +111,16 @@ test("asset transport verifies finality and bounds settlements signed by the ope
     const { r, id } = await prepare(1);
     proxy.setFinalized(r.blockNumber - 1n);
     assert.equal(await assetEventTx(route, chain, id, "Requested"), null);
+    const beforeDeposit = await readCustodyAccounting(route);
+    assert.equal(beforeDeposit.blockNumber, String(r.blockNumber - 1n));
+    assert.equal(beforeDeposit.pendingDepositUnits, "0");
     proxy.setFinalized(null);
     assert.equal(await assetEventTx(route, chain, id, "Requested"), r.transactionHash);
+    const deposited = await readCustodyAccounting(route);
+    assert.equal(deposited.blockHash, r.blockHash);
+    assert.equal(deposited.escrowUnits, "1");
+    assert.equal(deposited.pendingDepositUnits, "1");
+    assert.equal(deposited.shieldHeadroomUnits, beforeDeposit.shieldHeadroomUnits);
     const args = [id, zeroHash, toHex(9, { size: 32 }), zeroHash, zeroHash];
     await assert.rejects(writeAssetSettlement(route, chain, args), /not eligible/);
     process.env.ZENO_ASSET_ALLOWED_WALLETS = owner;

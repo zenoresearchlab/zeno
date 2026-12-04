@@ -1,0 +1,13 @@
+{
+  "name": "zeno-usdg-proofs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@iden3/binfileutils": "0.0.12",
+    "circom2": "0.2.23",
+    "circomlib": "2.0.5",
+    "poseidon-lite": "0.3.0",
+    "snarkjs": "0.7.6"
+  }
+}

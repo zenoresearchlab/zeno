@@ -62,7 +62,7 @@ export default function Home() {
               <dl className={styles.principles} aria-label="Protocol capabilities">
                 <div><dt><Icon name="network" />Connect</dt><dd>Cross-chain communication</dd></div>
                 <div><dt><Icon name="engine" />Compute</dt><dd>Encrypted execution</dd></div>
-                <div><dt><Icon name="keys" />Protect</dt><dd>Programmable confidentiality</dd></div>
+                <div><dt><Icon name="keys" />Protect</dt><dd>Programmable confidentiality and research into quantum resilience</dd></div>
               </dl>
             </section>
 
@@ -107,7 +107,7 @@ export default function Home() {
                 <h3>What must be trusted?</h3>
                 <div>
                   <p>Encryption protects payload contents. Message origin and computation correctness each require their own checks. Key custody determines who can decrypt. Addresses, routes, and timing can remain public.</p>
-                  <Link className={styles.textLink} href="/docs#trust-assumptions">Read the trust assumptions</Link>
+                  <Link className={styles.textLink} href="/docs/security#actors">Read the trust assumptions</Link>
                 </div>
               </aside>
             </section>
@@ -118,7 +118,7 @@ export default function Home() {
               </SectionHeading>
               <div className={styles.components}>
                 {protocolComponents.map(component => <article key={component.name}>
-                  <h3><Link href={`/docs#${component.name.toLowerCase().replaceAll(" ", "-")}`}>{component.name}</Link></h3>
+                  <h3><Link href={component.docs}>{component.name}</Link></h3>
                   <p>{component.description}</p>
                   <ul>{component.responsibilities.map(role => <li key={role}>{role}</li>)}</ul>
                 </article>)}
@@ -128,7 +128,7 @@ export default function Home() {
             <section className={styles.section} id="foundations" aria-labelledby="foundations-title">
               <SectionHeading id="foundations-title" label="Built on cryptography" title="Confidentiality through computation.">
                 <p>ZENO Engine computes with Microsoft SEAL’s BFV scheme. Two numbers leave the browser as ciphertexts, and the recipient’s tab holds the key to the result.</p>
-                <Link className={styles.textLink} href="/docs#product-status">See implementation status</Link>
+                <Link className={styles.textLink} href="/docs/status">See implementation status</Link>
               </SectionHeading>
               <dl className={styles.primitives}>
                 {foundations.map(item => <div key={item.title}>
@@ -155,7 +155,7 @@ export default function Home() {
                   <h2 id="developers-title"><AnimatedWords text="Build connected applications. Keep information protected." effect="lift" /></h2>
                   <p className={styles.bodyCopy}>The repository SDK connects browser encryption, the Engine, and the local Gateway. This example sends two ciphertexts for addition and decrypts their sum in the signed-in recipient’s tab.</p>
                   <div className={styles.actions}>
-                    <Link className={`${styles.button} ${styles.primary}`} href="/docs#proposed-sdk">Developer Documentation</Link>
+                    <Link className={`${styles.button} ${styles.primary}`} href="/docs/developers/sdk">Developer Documentation</Link>
                     <GitHubLink className={`${styles.button} ${styles.outline}`} label="Explore GitHub" />
                   </div>
                 </div>

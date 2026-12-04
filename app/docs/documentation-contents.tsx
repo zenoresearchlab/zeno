@@ -1,77 +1,31 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import styles from "./documentation.module.css";
 
-const contents = [
-  { id: "overview", label: "Overview" },
-  { id: "architecture", label: "Architecture" },
-  { id: "cross-chain-messaging", label: "Cross-chain messaging" },
-  { id: "cryptography", label: "Cryptographic foundations" },
-  { id: "trust-assumptions", label: "Trust assumptions" },
-  { id: "privacy-policies", label: "Disclosure policies" },
-  { id: "proposed-sdk", label: "Repository SDK" },
-  { id: "playground-guide", label: "First calculation" },
-  { id: "product-status", label: "Implementation status" },
-  { id: "further-reading", label: "Further reading" },
-];
-
-export function DocumentationContents() {
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const links = useRef<HTMLDivElement>(null);
-
+export function DocumentationContents({ sections, onNavigate }: { sections: { id: string; title: string }[]; onNavigate: () => void }) {
+  const [active, setActive] = useState(sections[0]?.id);
   useEffect(() => {
-    const sections = contents.map(({ id }) => document.getElementById(id)).filter(section => section !== null);
+    const headings = sections.map(({ id }) => document.getElementById(id)).filter(node => node !== null);
     let frame = 0;
-
     function update() {
       frame = 0;
-      if (!sections.length) return;
-      const readingLine = Math.min(160, Math.max(100, window.innerHeight * 0.2));
-      let current = sections[0];
-      for (const section of sections) {
-        if (section.getBoundingClientRect().top > readingLine) break;
-        current = section;
+      let current = headings[0];
+      for (const heading of headings) {
+        if (heading.getBoundingClientRect().top > 120) break;
+        current = heading;
       }
-      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
-        current = sections[sections.length - 1];
-      }
-      setActiveId(current.id);
+      if (current) setActive(current.id);
     }
-
-    function scheduleUpdate() {
-      if (!frame) frame = requestAnimationFrame(update);
-    }
-
-    scheduleUpdate();
-    window.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", scheduleUpdate);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", scheduleUpdate);
-    };
-  }, []);
-
-  useEffect(() => {
-    const strip = links.current;
-    const active = strip?.querySelector<HTMLAnchorElement>('[aria-current="location"]');
-    if (!strip || !active || strip.scrollWidth <= strip.clientWidth) return;
-    const bounds = strip.getBoundingClientRect();
-    const item = active.getBoundingClientRect();
-    // Move only the horizontal menu, preserving the reader's place in the document.
-    if (item.left < bounds.left) strip.scrollLeft += item.left - bounds.left - 6;
-    else if (item.right > bounds.right) strip.scrollLeft += item.right - bounds.right + 6;
-  }, [activeId]);
-
-  return (
-    <nav className={styles.contents} aria-label="Documentation contents">
-      <p>On this page</p>
-      <div className={styles.contentsLinks} ref={links}>
-        {contents.map(({ id, label }) => (
-          <a key={id} href={`#${id}`} aria-current={activeId === id ? "location" : undefined}>{label}</a>
-        ))}
-      </div>
-    </nav>
-  );
+    function schedule() { if (!frame) frame = requestAnimationFrame(update); }
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("scroll", schedule); window.removeEventListener("resize", schedule); };
+  }, [sections]);
+  return <nav className={styles.contents} aria-label="On this page">
+    <p>On this page</p><ul>{sections.map(({ id, title }) =>
+      <li key={id}><a href={"#" + id} onClick={onNavigate} aria-current={active === id ? "location" : undefined}>{title}</a></li>
+    )}</ul>
+  </nav>;
 }

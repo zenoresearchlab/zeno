@@ -39,8 +39,10 @@ export function OperationForm({
   const bridgeChain = state?.bridgeChain !== undefined ? state.bridgeChain : profile?.bridgeChain;
   const needsRecipient = kind === "send" || kind === "bridge";
   const canonicalOnly = kind === "shield" || kind === "unshield";
+  const exitOnly = state?.admission?.mode === "exit-only";
+  const paused = exitOnly && (kind === "shield" || kind === "send" || (kind === "bridge" && canonical));
   const permitted =
-    !!state?.available && (!canonicalOnly || canonical) && (kind !== "bridge" || !!bridgeChain);
+    !!state?.available && !paused && (!canonicalOnly || canonical) && (kind !== "bridge" || !!bridgeChain);
   const to = recipient.trim() || (kind === "bridge" ? session.address : "");
   function review(event: FormEvent) {
     event.preventDefault();
@@ -93,6 +95,9 @@ export function OperationForm({
         ))}
       </nav>
       <form onSubmit={review} className={styles.form}>
+        {exitOnly && (
+          <p className={styles.note}>New deposits and transfers are paused. You can return funds to your own wallet on the custody network and unshield.</p>
+        )}
         <label className="pc-field">
           Asset
           <select defaultValue="mock" disabled={busy}>
@@ -122,6 +127,9 @@ export function OperationForm({
             }}
             required
           />
+          {kind === "shield" && state?.admission && state.admission.maxShieldUnits !== state.maxUnits && (
+            <small>Deposit limit per request: {displayUnits(state.admission.maxShieldUnits)} mock USDC.</small>
+          )}
         </label>
         {needsRecipient && (
           <label className="pc-field">

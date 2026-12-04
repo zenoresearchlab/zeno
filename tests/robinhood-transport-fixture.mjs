@@ -3,6 +3,7 @@
 // finalized tag. It never forwards to the real Robinhood network.
 import { createServer } from "node:http";
 import { once } from "node:events";
+import { toFunctionSelector, toHex } from "viem";
 import { robinhoodGenesis } from "../lib/assets/robinhood.ts";
 
 export async function rehearsalRpc(evm, chain) {
@@ -11,6 +12,8 @@ export async function rehearsalRpc(evm, chain) {
     genesis = robinhoodGenesis[chain],
     droppedResponse = false;
   let interruptedSend = false;
+  let pendingDepositReport = null;
+  const pendingSelector = toFunctionSelector("pendingDeposits()");
   const methodCounts = new Map();
   async function dispatch(item) {
     const method = item.method;
@@ -24,6 +27,9 @@ export async function rehearsalRpc(evm, chain) {
       };
     }
     const params = [...(item.params || [])];
+    if (method === "eth_call" && pendingDepositReport !== null && params[0]?.data === pendingSelector) {
+      return { id: item.id, jsonrpc: "2.0", result: toHex(pendingDepositReport, { size: 32 }) };
+    }
     if (method === "eth_getBlockByNumber" && params[0] === "finalized") params[0] = finalized ?? "latest";
     if (method === "eth_getTransactionCount" && params[1] === "finalized") params[1] = finalized ?? "latest";
     if (method === "eth_call" && params[1] === "finalized") params[1] = finalized ?? "latest";
@@ -62,6 +68,7 @@ export async function rehearsalRpc(evm, chain) {
   return {
     url: "http://127.0.0.1:" + server.address().port,
     methodCounts,
+    setPendingDepositReport: (units) => { pendingDepositReport = units; },
     setFinalized: (block) => {
       finalized = block === null ? null : "0x" + BigInt(block).toString(16);
     },

@@ -1,16 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
-const cacheRoots = [process.env.SVM_HOME, join(homedir(), ".svm"),
-  join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "svm"),
-  join(homedir(), "Library", "Application Support", "svm")];
-const installed = cacheRoots.filter(Boolean).map(root => join(root, "0.8.28", "solc-0.8.28")).find(existsSync);
-const compiler = process.env.SOLC || installed || "solc";
-const version = execFileSync(compiler, ["--version"], { encoding: "utf8" });
-if (!version.includes("0.8.28+commit.7893614a")) throw new Error("Use solc 0.8.28.");
+import { readFileSync, writeFileSync } from "node:fs";
+import { solidityCompiler } from "./solidity-compiler.mjs";
+
+const compiler = solidityCompiler();
 const file = "contracts/LocalRelay.sol";
-function compile(sourceFile) {
+function compile(sourceFile, onlyContract) {
   const raw = JSON.parse(
     execFileSync(
       compiler,
@@ -21,14 +15,19 @@ function compile(sourceFile) {
   const result = {};
   for (const [key, body] of Object.entries(raw.contracts)) {
     const name = key.split(":").pop();
-    if (name !== "MessageDomain")
+    if (name !== "MessageDomain" && (!onlyContract || name === onlyContract))
       result[name] = { abi: body.abi, bytecode: "0x" + body.bin, runtime: "0x" + body["bin-runtime"] };
   }
+  if (onlyContract && !result[onlyContract]) throw new Error("Missing compiler output for " + onlyContract);
   return JSON.stringify(result, null, 2) + "\n";
 }
 writeFileSync("lib/contracts/local-artifacts.json", compile(file));
 writeFileSync("lib/contracts/asset-artifacts.json", compile("contracts/LocalConfidentialAsset.sol"));
 writeFileSync("lib/contracts/robinhood-asset-artifacts.json", compile("contracts/RobinhoodConfidentialAsset.sol"));
+writeFileSync(
+  "lib/contracts/robinhood-usdg-vault.json",
+  compile("contracts/RobinhoodUsdGVerificationVault.sol", "RobinhoodUsdGVerificationVault"),
+);
 const sources = {
   relay: readFileSync(file, "utf8"),
   planned: readFileSync("contracts/PlannedExamples.sol", "utf8"),

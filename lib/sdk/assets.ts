@@ -20,6 +20,7 @@ import {
   type AssetSnapshot,
   type PreparedAsset,
 } from "../assets/types";
+import { checkAssetAdmission } from "../assets/admission-policy";
 import { assetChainProfile, computeAssetRequestId } from "../assets/domain";
 import { encryptAssetUnits, type AssetPublicContext } from "../assets/asset-client-crypto";
 import { engineFetch } from "../engine/client";
@@ -109,6 +110,9 @@ export const assetClient = {
     if (units > BigInt(state.maxUnits)) throw new Error("Amount exceeds the development asset limit.");
     const recipient = getAddress(intent.recipient || state.wallet);
     if (recipient === zeroAddress) throw new Error("Enter a nonzero recipient address.");
+    if (state.admission)
+      checkAssetAdmission(state.admission, kind, state.chain === profile.canonicalChain,
+        isAddressEqual(state.wallet, recipient), units);
     const nonce = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
     if (kind === "shield" || kind === "unshield") {
       return call("prepare", { kind, recipient, nonce, publicUnits: units.toString() });
@@ -249,6 +253,8 @@ export const assetClient = {
       if (transaction.data.toLowerCase() !== expected.toLowerCase())
         throw new Error("Unexpected cancellation request.");
     }
+    if (decoded.functionName === "approve" && state.admission)
+      checkAssetAdmission(state.admission, "shield", canonical, true, decoded.args[1]);
     if (decoded.functionName === "request") {
       const [kind, recipient, nonce, cipher, publicUnits] = decoded.args;
       if (
@@ -275,6 +281,8 @@ export const assetClient = {
       ) {
         throw new Error("The wallet transaction does not match the reviewed operation.");
       }
+      if (state.admission)
+        checkAssetAdmission(state.admission, op.kind, canonical, isAddressEqual(recipient, state.wallet), publicUnits);
     }
     await checkActiveWallet(provider, state.wallet, state.chain);
     return sendReviewedTransaction(provider, { ...transaction, chainId: toHex(profile.chain) });

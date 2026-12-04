@@ -37,7 +37,7 @@ export function DashboardDocumentation() {
         <div className="d-doc-list">
           {protocolComponents.map(component => (
             <article key={component.name}>
-              <h3><Link className="d-text-button" href={`/docs#${component.name.toLowerCase().replaceAll(" ", "-")}`}>{component.name}</Link></h3>
+              <h3><Link className="d-text-button" href={component.docs}>{component.name}</Link></h3>
               <p>{component.description}</p>
             </article>
           ))}
@@ -45,9 +45,9 @@ export function DashboardDocumentation() {
       </section>
     </div>
     <section className="d-panel d-section-gap">
-      <div className="d-panel-heading"><h2>Proposed SDK experience</h2><Link className="d-text-button" href="/docs#cross-chain-messaging">Trace a cross-chain request</Link></div>
+      <div className="d-panel-heading"><h2>Proposed SDK experience</h2><Link className="d-text-button" href="/docs/protocol/gateway#lifecycle">Trace a cross-chain request</Link></div>
       <div className="d-inspector-body"><DeveloperExample /></div>
     </section>
-    <SimulationNotice>Production execution would require message authentication, verification of encrypted results, and an enforceable key-release policy. <Link className="d-text-button" href="/docs#trust-assumptions">Read the trust assumptions</Link>.</SimulationNotice>
+    <SimulationNotice>Production execution would require message authentication, verification of encrypted results, and an enforceable key-release policy. <Link className="d-text-button" href="/docs/security#actors">Read the trust assumptions</Link>.</SimulationNotice>
   </>;
 }

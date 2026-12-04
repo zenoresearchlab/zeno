@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { after, before, test } from "node:test";
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { numberToHex, isHash } from "viem";
@@ -27,12 +27,24 @@ async function port() {
   await new Promise((ok) => listener.close(ok));
   return String(value);
 }
-test("two wallets settle six-decimal confidential assets across the paired EVMs", async () => {
-  const tmp = mkdtempSync(join(tmpdir(), "zeno-assets-e2e-"));
+let tmp;
+before(() => {
+  tmp = mkdtempSync(join(tmpdir(), "zeno-assets-e2e-"));
   process.env.ZENO_DB_PATH = join(tmp, "assets.sqlite");
   process.env.ZENO_ASSET_KMS_DIR = join(tmp, "keys");
   process.env.ZENO_GATEWAY_MANIFEST = join(tmp, "route.json");
   process.env.ZENO_LOCAL_CHAINS = "1";
+  process.env.ZENO_ASSET_NETWORK = "local";
+});
+after(() => {
+  assetDb().close();
+  rmSync(tmp, { recursive: true, force: true });
+});
+
+const units = (n) => String(BigInt(n) * 1_000_000n);
+const nonce = () => "0x" + randomBytes(32).toString("hex");
+
+async function withAssetRoute(run) {
   process.env.ZENO_LOCAL_SOURCE_PORT = await port();
   do {
     process.env.ZENO_LOCAL_DESTINATION_PORT = await port();
@@ -56,13 +68,11 @@ test("two wallets settle six-decimal confidential assets across the paired EVMs"
       B2 = await login(dest, bob, 31338);
     const C = await login(source, reader, 31337);
     const act = (user, input) => assetAction(user, user.token, input);
-    const units = (n) => String(BigInt(n) * 1_000_000n);
     const balance = async (user) => (await act(user, { action: "reveal" })).units;
     const nodeFor = (user) => (user.chainId === 31337 ? source : dest);
     const snapshot = await assetSnapshot(A);
     assert.equal(snapshot.available, true, snapshot.reason);
     const key = await act(A, { action: "context" });
-    const nonce = () => "0x" + randomBytes(32).toString("hex");
     async function submit(user, quote) {
       const node = nodeFor(user);
       assert.ok(quote && BigInt(quote.feeWei) > 0n);
@@ -112,6 +122,15 @@ test("two wallets settle six-decimal confidential assets across the paired EVMs"
       }
       assert.fail("Operation did not settle: " + JSON.stringify(record));
     };
+    await run({ source, dest, route, A, B, B2, C, act, prepare, balance, submit, begin, backing, escrow, settle });
+  } finally {
+    chain.stop();
+  }
+}
+
+test("two wallets settle six-decimal confidential assets across the paired EVMs", () => withAssetRoute(
+  async ({ source, dest, route, A, B, B2, C, act, balance, submit, begin, backing, escrow, settle }) => {
+    const { address: alice } = A, { address: bob } = B, { address: reader } = C;
     await submit(A, await act(A, { action: "faucet" }));
     assert.equal((await assetSnapshot(A)).publicUnits, units(1000));
     const deposit = await begin(A, "shield", 1000);
@@ -135,17 +154,60 @@ test("two wallets settle six-decimal confidential assets across the paired EVMs"
     assert.equal((await settle(A, transfer)).status, "completed");
     assert.equal(await balance(A), units(750));
     assert.equal(await balance(B), units(250));
+    const auditBalance = database.prepare(
+      "SELECT * FROM asset_disclosure_audit WHERE subject=? AND event='balance_read' ORDER BY id DESC LIMIT 1",
+    ).get(alice.toLowerCase());
+    const confirmedBalanceRef = await source.client.readContract({
+      address: route.assets.canonical, abi: assetAbi, functionName: "balanceRef", args: [alice],
+    });
+    assert.equal(auditBalance.commitment, confirmedBalanceRef);
+    assert.equal(auditBalance.operation_id, null);
+    assert.equal(auditBalance.actor, alice.toLowerCase());
+    assert.equal(auditBalance.reader, alice.toLowerCase());
+    const expiresAt = Date.now() + 60000;
+    assert.equal((await act(B2, { action: "details", id: transfer.id })).units, units(250));
     await assert.rejects(act(C, { action: "details", id: transfer.id }));
     await act(A, {
       action: "grant",
       id: transfer.id,
       reader,
       purpose: "transfer amount",
-      expiresAt: Date.now() + 60000,
+      expiresAt,
     });
     assert.equal((await act(C, { action: "details", id: transfer.id })).units, units(250));
+    // Exercise a temporary storage failure after KMS authorization and during a change of access.
+    database.exec(`CREATE TEMP TRIGGER unavailable_audit BEFORE INSERT ON asset_disclosure_audit
+      BEGIN SELECT RAISE(ABORT,'audit storage unavailable'); END`);
+    try {
+      await assert.rejects(balance(A), /audit storage unavailable/);
+      await assert.rejects(act(C, { action: "details", id: transfer.id }), /audit storage unavailable/);
+      await assert.rejects(act(A, { action: "revoke", id: transfer.id, reader }), /audit storage unavailable/);
+      await assert.rejects(act(A, {
+        action: "grant", id: transfer.id, reader, purpose: "transfer amount", expiresAt: expiresAt + 10000,
+      }), /audit storage unavailable/);
+    } finally {
+      database.exec("DROP TRIGGER unavailable_audit");
+    }
+    assert.equal(database.prepare("SELECT expires_at FROM asset_grants WHERE operation_id=? AND reader=?")
+      .get(transfer.id, reader.toLowerCase()).expires_at, expiresAt);
     await act(A, { action: "revoke", id: transfer.id, reader });
     await assert.rejects(act(C, { action: "details", id: transfer.id }));
+    const audit = database.prepare("SELECT * FROM asset_disclosure_audit WHERE operation_id=? ORDER BY id")
+      .all(transfer.id);
+    assert.deepEqual(audit.map((entry) => [entry.event, entry.actor, entry.actor_chain, entry.reader, entry.expires_at]), [
+      ["amount_read", bob.toLowerCase(), 31338, bob.toLowerCase(), null],
+      ["grant", alice.toLowerCase(), 31337, reader.toLowerCase(), expiresAt],
+      ["amount_read", reader.toLowerCase(), 31337, reader.toLowerCase(), expiresAt],
+      ["revoke", alice.toLowerCase(), 31337, reader.toLowerCase(), expiresAt],
+    ]);
+    const transferRow = byId(transfer.id);
+    for (const entry of audit) {
+      assert.equal(entry.deployment, transferRow.deployment);
+      assert.equal(entry.subject, alice.toLowerCase());
+      assert.equal(entry.chain, 31337);
+      assert.equal(entry.commitment, transferRef);
+      assert.ok(entry.recorded_at > 0 && entry.recorded_at <= Date.now());
+    }
     const outbound = await begin(B, "bridge", 100);
     // Simulate the origin tab closing after its wallet broadcasts, before
     // reporting any transaction hash. Discover the canonical event by ID.
@@ -229,7 +291,91 @@ test("two wallets settle six-decimal confidential assets across the paired EVMs"
     assert.equal((await resumeAsset(B, failed.id)).status, "cancelled");
     assert.equal(await backing(), await escrow());
     assert.equal(byId(transfer.id).public_units, "0");
-  } finally {
-    chain.stop();
-  }
-});
+  },
+));
+
+test("Alice bridges 250 of 1,000 cUSDC to Bob, who returns and redeems them during an admission pause", () => withAssetRoute(
+  async ({ source, dest, route, A, B, B2, act, prepare, balance, submit, begin, backing, escrow, settle }) => {
+    const canonical = { address: route.assets.canonical, abi: assetAbi };
+    const satellite = { address: route.assets.satellite, abi: assetAbi };
+
+    async function checkLedger({ alice, bob = 0, satelliteBob = 0, transit = 0, pending = 0 }) {
+      const [aliceUnits, bobUnits, satelliteUnits, held, liability, deposits, snapshot] = await Promise.all([
+        balance(A), balance(B), balance(B2), escrow(), backing(),
+        source.client.readContract({ ...canonical, functionName: "pendingDeposits" }),
+        assetSnapshot(A),
+      ]);
+      assert.deepEqual([aliceUnits, bobUnits, satelliteUnits], [alice, bob, satelliteBob].map(units));
+      assert.equal(deposits, BigInt(units(pending)));
+      assert.equal(liability, BigInt(aliceUnits) + BigInt(bobUnits) + BigInt(satelliteUnits) + BigInt(units(transit)));
+      assert.equal(held, liability + deposits);
+      assert.equal(snapshot.custody.escrowUnits, held.toString());
+      assert.equal(snapshot.custody.backingUnits, liability.toString());
+      assert.equal(snapshot.custody.pendingDepositUnits, deposits.toString());
+    }
+
+    async function checkBridgeReceipts(draft, owner, from, to, fromContract, toContract) {
+      const delivered = await resumeAsset(owner, draft.id);
+      assert.equal(delivered.status, "completed");
+      assert.equal(delivered.sourceTx, draft.tx);
+      assert.ok(isHash(delivered.settlementTx) && isHash(delivered.destinationTx));
+      const again = await resumeAsset(owner, draft.id);
+      assert.equal(again.settlementTx, delivered.settlementTx);
+      assert.equal(again.destinationTx, delivered.destinationTx);
+      for (const [chain, contract, eventName, expectedTx] of [
+        [from, fromContract, "Requested", draft.tx],
+        [from, fromContract, "Settled", delivered.settlementTx],
+        [to, toContract, "BridgeReceived", delivered.destinationTx],
+      ]) {
+        const logs = await chain.client.getContractEvents({
+          ...contract, eventName, args: { id: draft.id }, fromBlock: 0n, toBlock: "latest",
+        });
+        assert.deepEqual(logs.map((log) => log.transactionHash), [expectedTx]);
+      }
+    }
+
+    await submit(A, await act(A, { action: "faucet" }));
+    const deposit = await begin(A, "shield", 1000);
+    await checkLedger({ alice: 0, pending: 1000 });
+    assert.equal((await settle(A, deposit)).status, "completed");
+    await checkLedger({ alice: 1000 });
+
+    const outbound = await begin(A, "bridge", 250, B.address);
+    assert.equal((await relayAssetBatch()).advanced, 1);
+    const transit = (await assetSnapshot(B2)).operations.find((op) => op.id === outbound.id);
+    assert.equal(transit.status, "in transit");
+    assert.equal(transit.destinationTx, null);
+    assert.equal(transit.recipient, B.address.toLowerCase());
+    assert.equal((await act(A, { action: "details", id: outbound.id })).units, units(250));
+    await checkLedger({ alice: 750, transit: 250 });
+
+    const previousMode = process.env.ZENO_ASSET_ADMISSION_MODE;
+    process.env.ZENO_ASSET_ADMISSION_MODE = "exit-only";
+    try {
+      await assert.rejects(prepare(A, "bridge", 1, B.address), /exit.only|paused|admission/i);
+      await assert.rejects(prepare(A, "send", 1, B.address), /exit.only|paused|admission/i);
+      assert.equal((await relayAssetBatch()).advanced, 1);
+      await checkBridgeReceipts(outbound, A, source, dest, canonical, satellite);
+      await checkLedger({ alice: 750, satelliteBob: 250 });
+
+      const returning = await begin(B2, "bridge", 250);
+      const returningDebit = await resumeAsset(B2, returning.id, returning.tx);
+      assert.equal(returningDebit.status, "in transit");
+      assert.equal(returningDebit.destinationTx, null);
+      await checkLedger({ alice: 750, transit: 250 });
+      await checkBridgeReceipts(returning, B2, dest, source, satellite, canonical);
+      await checkLedger({ alice: 750, bob: 250 });
+
+      const redeem = await begin(B, "unshield", 250);
+      assert.equal((await assetSnapshot(B)).publicUnits, "0");
+      const released = await settle(B, redeem);
+      assert.equal(released.status, "completed");
+      assert.equal((await resumeAsset(B, redeem.id)).settlementTx, released.settlementTx);
+      assert.equal((await assetSnapshot(B)).publicUnits, units(250));
+      await checkLedger({ alice: 750 });
+    } finally {
+      if (previousMode === undefined) delete process.env.ZENO_ASSET_ADMISSION_MODE;
+      else process.env.ZENO_ASSET_ADMISSION_MODE = previousMode;
+    }
+  },
+));

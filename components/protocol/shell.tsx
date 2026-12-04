@@ -20,9 +20,10 @@ const links = [
 const assetLinks = [
   { label: "Assets", path: "/app", icon: "assets" },
   { label: "Activity", path: "/app/activity", icon: "receipts" },
+  { label: "Settings", path: "/app/settings", icon: "settings" },
 ];
 function inAssets(path: string) {
-  return path === "/app" || path === "/app/assets" || path === "/app/activity";
+  return path === "/app/assets" || assetLinks.some(entry => entry.path === path);
 }
 
 const ConsoleContext = createContext<{
@@ -95,10 +96,10 @@ export function ProtocolShell({ networks, children }: { networks: ProtocolNetwor
   const localNetworks = networks.filter(n => n.local);
   const localActive = localNetworks.some(n => n.id === wallet.session.chainId);
   const switchDisabled = wallet.busy || !wallet.provider;
-  const title = app ? (pathname === "/app/activity" ? "Activity" : "Assets") : links.find(item => item.path === pathname)?.label ?? (pathname.startsWith("/app/") ? "Local tools" : "Settings");
+  const title = app ? assetLinks.find(item => item.path === pathname)?.label ?? "Assets" : links.find(item => item.path === pathname)?.label ?? (pathname.startsWith("/app/") ? "Local tools" : "Settings");
 
   useEffect(() => {
-    if (app) return;
+    if (app && pathname !== "/app/settings") return;
     const controller = new AbortController();
     async function load() {
       try {

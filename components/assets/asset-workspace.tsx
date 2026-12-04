@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/dashboard/ui";
 import { useProtocolWallet, walletError } from "@/components/wallet/wallet-access";
 import { networks } from "@/lib/dashboard/network";
+import { mockAssetStatus } from "@/lib/protocol/capabilities";
 import { assetClient, canCancelAssetRequest, isSettlementOperator } from "@/lib/sdk/assets";
 import type { AssetOperation, AssetSnapshot, PreparedAsset } from "@/lib/assets/types";
 import type { Hex, TransactionQuote } from "@/lib/gateway/types";
@@ -365,6 +366,7 @@ function AccountAssets({ activity }: { activity: boolean }) {
                   <dt>Network</dt>
                   <dd>{displayNetwork}</dd>
                 </div>
+                {state && <div><dt>Mock asset service</dt><dd>{mockAssetStatus(state)}</dd></div>}
                 {publicNetwork?.testnet && (
                   <div>
                     <dt>Gas</dt>
@@ -386,6 +388,18 @@ function AccountAssets({ activity }: { activity: boolean }) {
                   </div>
                 )}
               </dl>
+              {state?.custody && (
+                <details>
+                  <summary>Public vault reserves</summary>
+                  <p className={styles.note}>{networkName(state.custody.chain)} · block {state.custody.blockNumber}. Values in mock USDC.</p>
+                  <dl className="pc-facts">
+                    <div><dt>Held by vault</dt><dd>{displayUnits(state.custody.escrowUnits)}</dd></div>
+                    <div><dt>Backing issued balances and transfers in transit</dt><dd>{displayUnits(state.custody.backingUnits)}</dd></div>
+                    <div><dt>Deposits awaiting credit</dt><dd>{displayUnits(state.custody.pendingDepositUnits)}</dd></div>
+                    <div><dt>Surplus held by vault</dt><dd>{displayUnits(state.custody.surplusUnits)}</dd></div>
+                  </dl>
+                </details>
+              )}
               {state?.canClaim && (
                 <button
                   type="button"

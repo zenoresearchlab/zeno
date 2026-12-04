@@ -12,6 +12,8 @@ import {
 } from "viem";
 import { assetClient, assetUnits } from "../lib/sdk/assets.ts";
 import { computeAssetRequestId } from "../lib/assets/domain.ts";
+import { checkAssetAdmission, readAssetAdmissionPolicy } from "../lib/assets/admission-policy.ts";
+import { mockAssetStatus } from "../lib/protocol/capabilities.ts";
 
 const addr = (n) => "0x" + n.toString(16).padStart(40, "0");
 const bytes32 = (n) => "0x" + n.toString(16).padStart(64, "0");
@@ -71,6 +73,21 @@ test("asset SDK preserves all six decimal places and requires the reviewed exact
   assert.equal(wallet.submitted.length, 0);
   assert.equal(await assetClient.sign(wallet, state, reviewed, "approve", op, "2.500001"), bytes32(7));
 });
+test("admission limits use exact base units and apply when signing a previously reviewed deposit", async () => {
+  const wallet = signer();
+  const constrained = { ...state, deployment: bytes32(1), admission: { mode: "open", maxShieldUnits: String(units - 1n) } };
+  const approval = quote("approve", [state.canonical, units], state.token);
+  const deposit = quote("request", [0, state.wallet, nonce, cipher, units], state.canonical);
+  await assert.rejects(assetClient.prepare(constrained, { kind: "shield", amount: "2.500001" }), /Shield limit/);
+  await assert.rejects(assetClient.sign(wallet, constrained, approval, "approve", op, "2.500001"), /Shield limit/);
+  await assert.rejects(assetClient.sign(wallet, constrained, deposit, "request", op, "2.500001"), /Shield limit/);
+  const paused = { ...state, admission: { mode: "exit-only", maxShieldUnits: state.maxUnits } };
+  await assert.rejects(assetClient.sign(wallet, paused, approval, "approve", op, "2.500001"), /paused/);
+  assert.deepEqual(wallet.submitted, []);
+  constrained.admission.maxShieldUnits = String(units);
+  assert.equal(await assetClient.sign(wallet, constrained, deposit, "request", op, "2.500001"), bytes32(7));
+});
+
 test("asset SDK reconstructs the original domain and encrypted reference before requesting a wallet transaction", async () => {
   const reviewed = quote("request", [0, state.wallet, nonce, cipher, units], state.canonical);
   const wallet = signer();
@@ -81,6 +98,31 @@ test("asset SDK reconstructs the original domain and encrypted reference before 
   assert.equal(wallet.submitted.length, 0);
   await assetClient.sign(wallet, state, reviewed, "request", op, "2.500001");
   assert.deepEqual(wallet.submitted, [{ ...reviewed.transaction, chainId: toHex(state.chain) }]);
+});
+
+test("invalid admission settings close new risk and preserve returns to the same wallet", t => {
+  const mode = process.env.ZENO_ASSET_ADMISSION_MODE;
+  const cap = process.env.ZENO_ASSET_MAX_SHIELD_UNITS;
+  t.after(() => {
+    if (mode === undefined) delete process.env.ZENO_ASSET_ADMISSION_MODE;
+    else process.env.ZENO_ASSET_ADMISSION_MODE = mode;
+    if (cap === undefined) delete process.env.ZENO_ASSET_MAX_SHIELD_UNITS;
+    else process.env.ZENO_ASSET_MAX_SHIELD_UNITS = cap;
+  });
+  process.env.ZENO_ASSET_ADMISSION_MODE = "misconfigured";
+  process.env.ZENO_ASSET_MAX_SHIELD_UNITS = "1.00";
+  const policy = readAssetAdmissionPolicy();
+  assert.deepEqual(policy, { mode: "exit-only", maxShieldUnits: "0" });
+  assert.doesNotThrow(() => checkAssetAdmission(policy, "bridge", false, true, 0n));
+  assert.doesNotThrow(() => checkAssetAdmission(policy, "unshield", true, true, 1n));
+  assert.throws(() => checkAssetAdmission(policy, "bridge", false, false, 0n), /paused/);
+});
+
+test("mock asset status follows the verified installation on each supported chain", () => {
+  for (const [chain, expected] of [[31337, "Local Only"], [31338, "Local Only"], [46630, "Testnet"], [4663, "Available"], [1, "Unavailable"]]) {
+    assert.equal(mockAssetStatus({ ...state, chain }), expected);
+    assert.equal(mockAssetStatus({ ...state, chain, available: false }), "Unavailable");
+  }
 });
 
 test("paused settlement permits only an owner's reviewed cancellation on a verified source deployment", async () => {

@@ -1,8 +1,72 @@
-# Deploy the Robinhood faucet asset
+# Robinhood Chain deployments
+
+## Native USDG vault
+
+The target for the first real-value release is a single USDG vault on Robinhood Mainnet (chain ID 4663). The vault source is [RobinhoodUsdGVerificationVault.sol](../contracts/RobinhoodUsdGVerificationVault.sol). It has no public deployment address in this checkout. The existing App, ledger, key service and relay still serve the separate mock-token profile. Deposits for this candidate are unavailable to users.
+
+Robinhood and Paxos both list `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168` as the native USDG token. Its six decimal places make one USDG equal to 1,000,000 base units. Paxos lists a separate OFT adapter for messaging. The vault pins the ERC-20 proxy address. A future cross-chain release would also need proof of a remote debit, authenticated peers, finality and recovery on both chains. [Robinhood token registry](https://docs.robinhood.com/chain/contracts/) · [Paxos mainnet contracts](https://docs.paxos.com/guides/stablecoin/usdg/mainnet)
+
+### Custody and settlement
+
+| Operation | What the candidate enforces |
+| --- | --- |
+| Shield | The holder approves the vault for their USDG and submits a public deposit. The vault escrows the exact token amount as pending. The holder can reclaim an unsettled deposit. A proof must authorize the confidential credit before its amount counts as settled backing. |
+| Confidential transfer | The recipient checks and saves the opening of their proposed new balance, then authorizes that exact transition statement. The sender submits the transfer. The vault consumes the recipient’s approval and updates both commitments atomically after the proof establishes a matching debit and credit. Either wallet can decline the transfer, and the recipient can revoke an unused approval. |
+| Unshield | The holder presents a proof for the confidential debit and redeems the public amount to their own wallet. The vault updates backing and checks the actual token movement. |
+| Pause and cap | The deployment starts paused. The guardian controls admission. Pending plus settled backing cannot exceed the constructor cap. Pausing new deposits and transfers preserves owner cancellation, completion of outstanding deposits and verified exits. |
+| Disclosure and recovery | Public observers can see addresses, commitments, deposits and redemptions. Confidential reads still need a separate authenticated disclosure service and recoverable witness material. A state commitment alone cannot restore a witness or a decryption key. |
+
+For Shield, the owner first calls `requestShield(nonce, amount)`. The resulting request ID identifies the pending entry for `cancelShield(id)` or the later `execute(transition, proof)`. For transfers, the recipient checks the proposed state and obtains the contract’s `statementHash(transition)` from the verified deployment. They authorize it with `setIncomingApproval(statement, true)`. Passing `false` revokes an unused approval. The sender then calls `execute` with the exact transition and proof. Unshield also uses `execute`; the recipient field must equal the owner. A changed balance reference requires a fresh statement and proof.
+
+The vault pins the verifier address and checks its runtime code hash. The development Solidity verifier embeds a circuit-specific Groth16 verification key. It recomputes the complete EIP-712 statement using the calling vault’s domain. A transfer requires independent sender and recipient proofs that open the same positive amount commitment. Shield and Unshield each require one holder proof. The circuit checks each old and new balance commitment and enforces exact arithmetic in six-decimal base units across the full uint256 range. [Proof specification and local commands](../proofs/usdg/README.md)
+
+The development setup generates fresh parameters on one machine. Production needs a reviewed circuit, a verifiable multiparty setup, an independently reproduced verifier runtime and a wallet flow that can restore a holder’s opening before redemption. Before opening admission, check a known valid proof and an altered proof through the released verifier on the target chain. This exercises its BN254 precompiles. The archive RPC preflight below checks the live issuer token separately. [Ethereum pairing precompile](https://eips.ethereum.org/EIPS/eip-197)
+
+The issuer can pause USDG, freeze addresses, wipe frozen balances and upgrade its token implementation. Those controls can delay redemption or affect backing even while the vault’s internal accounting remains unchanged. Monitor the issuer proxy and reconcile the actual vault balance against pending and settled obligations. A change in the issuer implementation requires reassessing its behavior. [Paxos contract and administrative roles](https://github.com/paxosglobal/usdg-contract)
+
+### Verify the underlying on mainnet
+
+Use a Robinhood Mainnet archive RPC that serves historical state and canonical hash selectors (EIP-1898). Configure the existing server-side RPC setting with your provider. The following command uses public reads only.
+
+```sh
+npm run assets:preflight:mainnet
+```
+
+The observation includes the genesis-checked network, finalized block hash, issuer token address, symbol, decimals, pause state, proxy code hash, EIP-1967 implementation address and its code hash. All state reads use one canonical hash, and the script rechecks the block before returning. A failed read leaves the observation inconclusive. A successful observation identifies the issuer contract only. It does not authorize a deposit or validate a ZENO deployment. [Official Robinhood RPC configuration](https://docs.robinhood.com/chain/connecting/)
+
+On 4 December 2026 the public network and issuer records agreed on the token address. The public RPC checks could read the chain and finalized block header, but neither the default RPC nor the uncredentialed archive endpoint returned the complete data needed for the token and implementation checks. The archive provider requested a personal token. This review produced no fully verified live preflight, gas quote or deployment transaction for the USDG vault.
+
+### Prepare a deployment for signer review
+
+1. Build with the repository’s pinned Solidity 0.8.28 compiler and run the vault, planner and token identity tests.
+
+   ```sh
+   npm run contracts:compile
+   npm run test:assets:usdg
+   ```
+
+2. Import and verify the published ceremony files, compile the verifier and independently compare its runtime hash with the release record. The planner needs the reviewed verifier’s deployed address and hash, the designated guardian’s public address, the deployment wallet’s public address and the approved cap in USDG base units. [Verify ceremony parameters and build the verifier](../proofs/usdg/README.md#production-parameters-and-recovery)
+3. With those public values set in your shell, generate the unsigned creation transaction. A gas estimate and wallet balance are observations at the time of the quote. The planner sends no transaction.
+
+   ```sh
+   npm run assets:plan:usdg -- \
+     --sender "$DEPLOYER_ADDRESS" --guardian "$GUARDIAN_ADDRESS" \
+     --verifier "$VERIFIER_ADDRESS" --verifier-code-hash "$VERIFIER_CODE_HASH" \
+     --cap-units "$USDG_EXPOSURE_CAP_UNITS"
+   ```
+
+4. Before a signer approves a deployment, independently review the vault, the actual verifier circuit and proof system, the parameters and release bytecode. Connect the prover, owner-authorized wallet flow and disclosure service to a new deployment-scoped ledger. Verify witness availability, owner cancellation, a complete redemption and restoration from backup. The existing `node-seal` binding includes an outdated native runtime with a critical upstream security update. Review and test a fixed runtime separately wherever real-user ciphertext enters the system. [Dependency review](development/documentation-review.md#dependency-recommendation)
+5. Record the finalized creation receipt and verify the actual runtime, issuer address, verifier and code hash, guardian, cap, paused state and initial liabilities at a common finalized checkpoint. Publish a deposit address in the product only after the application validates this new installation. The mock installer, its manifest format and its operator settlement path cannot be reused as evidence for a USDG deployment.
+
+The vault, token-preflight and unsigned-planner suite includes fast contract tests with a preselected proof fixture. A separate end-to-end test deploys the Solidity verifier with the key generated from the actual circuit. It shields with a test token, settles a private transfer and lets both holders redeem during a pause. The vault rejects altered proofs and reuse across vaults. Run both suites when reviewing a release. [Groth16 tests](../proofs/usdg/README.md#run-the-development-workflow)
+
+The production backend needs an HTTPS origin, durable storage for the ledger and key material, a running settlement service and a restore procedure. Provision a separate production profile so historical mock ciphertexts, grants, addresses and keys cannot be interpreted as USDG state. A public documentation or frontend deployment alone does not supply these services.
+
+## Existing mock USDC trial
 
 ZENO Assets supports a standalone mock portfolio on Robinhood Chain mainnet (4663) or Robinhood Chain Testnet (46630). Choose one network per application instance. The atomic installer creates a new six-decimal faucet token and its custody endpoint. The endpoint supports Shield, Send and Unshield. It has no remote peer. The two deployments have independent supplies and keys should be managed separately.
 
-## Prepare the accounts
+### Prepare the accounts
 
 The deployment wallet pays for installation. The settlement operator signs subsequent encrypted state transitions and is fixed at deployment. For a single-wallet deployment, set both addresses to the same funded account and use wallet mode below. You can also use separate accounts. Each signing wallet needs ETH on the selected network for its transactions. The faucet token is available to users after deployment. Its faucet does not provide gas. [Network and RPC settings](https://docs.robinhood.com/chain/connecting/) · [Deploying a contract](https://docs.robinhood.com/chain/deploy-smart-contracts/)
 
@@ -12,7 +76,7 @@ Use Node.js 24 with project dependencies installed. The CLI reads exported envir
 export NODE_OPTIONS='--network-family-autoselection-attempt-timeout=3000 --dns-result-order=ipv4first'
 ```
 
-## Try the dashboard on testnet
+### Try the dashboard on testnet
 
 1. Request test ETH for the deployment wallet on Robinhood Testnet (46630). The same address can act as settlement operator. Each user wallet also needs test ETH to submit requests. [Robinhood faucet](https://faucet.testnet.chain.robinhood.com/)
 2. Set `DEPLOYER_ADDRESS` and `OPERATOR_ADDRESS` to the public addresses you chose. Run `npm run assets:robinhood -- wallet --chain 46630 --sender "$DEPLOYER_ADDRESS" --operator "$OPERATOR_ADDRESS"`. Review the installer in your wallet. Leave the CLI open to register the finalized deployment.
@@ -21,7 +85,7 @@ export NODE_OPTIONS='--network-family-autoselection-attempt-timeout=3000 --dns-r
 
 The dashboard header switches the wallet network and requests a fresh sign-in message for that chain. During this trial, Mainnet offers wallet and network inspection. Switching back to Testnet restores the testnet portfolio and requests.
 
-## Review and install with a wallet
+### Review and install with a wallet
 
 First set `DEPLOYER_ADDRESS` and `OPERATOR_ADDRESS` in your shell to the two chosen public addresses. Change `4663` to `46630` in these commands to target testnet. Run the read-only estimator:
 
@@ -47,7 +111,7 @@ npm run assets:robinhood -- record --chain 4663 --sender "$DEPLOYER_ADDRESS" --o
 
 Recording verifies the creation input, signer, chain identity, canonical receipt, finality, installed bytecode, operator and token binding. It writes `.zeno/robinhood-assets-4663.json` by default. If the result is still pending finality, retry the same hash. A different existing manifest is preserved. `--out PATH` lets you inspect a second deployment separately. Point the application at an alternate manifest using `ZENO_ROBINHOOD_ASSET_MANIFEST`.
 
-## Externally signed deployments
+### Externally signed deployments
 
 A hardware or offline signer may use the unsigned plan. Sign the chain-protected zero-value creation data and the reviewed nonce and gas limits. Save the signed raw transaction in a local file. To broadcast it after review, set `SIGNED_TX_FILE` to that file and `FEE_BUDGET_WEI` to your total deployment fee ceiling in wei:
 
@@ -57,7 +121,7 @@ npm run assets:robinhood -- broadcast --chain 4663 --sender "$DEPLOYER_ADDRESS" 
 
 The CLI checks the external signature, EIP-155 chain ID, factory creation data, operator, zero value, nonce, account balance and signed gas ceiling before submission. Repeating this command for already-submitted bytes reports their original hash. The same `record` workflow also accepts a creation transaction broadcast directly by your wallet.
 
-## Activate the application
+### Activate the application
 
 Select `ZENO_ASSET_NETWORK=robinhood-mainnet` or `robinhood-testnet` and use the manifest for that network. Configure `ZENO_ASSET_ALLOWED_WALLETS` with comma-separated public addresses for the participating accounts, including both sides of a Send. Set `ZENO_ASSET_OPERATOR_TX_BUDGET_WEI` to the maximum gas expense you approve for one settlement, in wei. Keep a separate database and KMS directory per stage. The website and relay must see the same profile, persistence and configuration.
 

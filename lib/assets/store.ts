@@ -42,6 +42,13 @@ export function assetDb() {
       CREATE INDEX IF NOT EXISTS asset_by_owner ON asset_operations(deployment,owner,created_at);
       CREATE TABLE IF NOT EXISTS asset_grants(operation_id TEXT REFERENCES asset_operations(id),
         reader TEXT NOT NULL, purpose TEXT NOT NULL, expires_at INTEGER NOT NULL, PRIMARY KEY(operation_id,reader));
+      CREATE TABLE IF NOT EXISTS asset_disclosure_audit(
+        id INTEGER PRIMARY KEY, recorded_at INTEGER NOT NULL,
+        event TEXT NOT NULL CHECK(event IN ('balance_read','amount_read','grant','revoke')),
+        deployment TEXT NOT NULL, chain INTEGER NOT NULL, actor_chain INTEGER NOT NULL,
+        actor TEXT NOT NULL, subject TEXT NOT NULL, reader TEXT NOT NULL,
+        operation_id TEXT REFERENCES asset_operations(id), commitment TEXT NOT NULL, expires_at INTEGER);
+      CREATE INDEX IF NOT EXISTS asset_audit_subject ON asset_disclosure_audit(deployment,subject,id);
     `);
     prepared.add(db);
   }
@@ -65,6 +72,84 @@ export function readCipher(ref: Hex) {
   if (typeof row?.body !== "string")
     throw new Error("Encrypted record unavailable. Restore the matching asset database.");
   return row.body;
+}
+
+type AuditEntry = {
+  event: "balance_read" | "amount_read" | "grant" | "revoke";
+  deployment: Hex;
+  chain: AssetChain;
+  actorChain: number;
+  actor: Address;
+  subject: Address;
+  reader: Address;
+  operationId: Hex | null;
+  commitment: Hex;
+  expiresAt: number | null;
+};
+
+function appendDisclosureAudit(entry: AuditEntry) {
+  const inserted = assetDb().prepare(`
+    INSERT INTO asset_disclosure_audit
+      (recorded_at,event,deployment,chain,actor_chain,actor,subject,reader,operation_id,commitment,expires_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?)
+  `).run(
+    Date.now(), entry.event, entry.deployment, entry.chain, entry.actorChain, entry.actor,
+    entry.subject, entry.reader, entry.operationId, entry.commitment, entry.expiresAt,
+  );
+  if (inserted.changes !== 1) throw new Error("Asset disclosure audit unavailable.");
+}
+
+export function auditBalanceRead(deployment: Hex, chain: AssetChain, wallet: Address, commitment: Hex) {
+  appendDisclosureAudit({
+    event: "balance_read", deployment, chain, actorChain: chain, actor: wallet,
+    subject: wallet, reader: wallet, operationId: null, commitment, expiresAt: null,
+  });
+}
+
+type TransferAccess =
+  | { event: "amount_read" }
+  | { event: "grant"; reader: Address; expiresAt: number }
+  | { event: "revoke"; reader: Address };
+
+export function recordTransferAccess(
+  row: AssetRow, actor: Address, actorChain: number, access: TransferAccess,
+) {
+  const db = assetDb();
+  const reader = access.event === "amount_read" ? actor : access.reader;
+  let expiresAt: number | null = null;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    if (access.event === "grant") {
+      expiresAt = access.expiresAt;
+      db.prepare(`INSERT INTO asset_grants(operation_id,reader,purpose,expires_at) VALUES(?,?,'transfer amount',?)
+        ON CONFLICT(operation_id,reader) DO UPDATE SET expires_at=excluded.expires_at,purpose=excluded.purpose`)
+        .run(row.id, reader, expiresAt);
+    } else if (access.event === "revoke") {
+      const removed = db.prepare("DELETE FROM asset_grants WHERE operation_id=? AND reader=? RETURNING expires_at")
+        .get(row.id, reader);
+      if (!removed) {
+        db.exec("COMMIT");
+        return;
+      }
+      expiresAt = Number(removed.expires_at);
+    } else if (reader !== row.owner && reader !== row.recipient) {
+      // An owner may revoke or shorten a grant while the KMS is opening the amount.
+      // Serialize the final grant check and the release record with permission changes.
+      const grant = db.prepare(`SELECT expires_at FROM asset_grants
+        WHERE operation_id=? AND reader=? AND purpose='transfer amount' AND expires_at>?`)
+        .get(row.id, reader, Date.now());
+      if (!grant) throw new Error("A current transfer amount grant is required.");
+      expiresAt = Number(grant.expires_at);
+    }
+    appendDisclosureAudit({
+      event: access.event, deployment: row.deployment, chain: row.chain, actorChain, actor,
+      subject: row.owner, reader, operationId: row.id, commitment: row.amount_ref, expiresAt,
+    });
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }
 export function publicOperation(row: AssetRow, viewer: Address = row.owner): AssetOperation {
   const sender = viewer.toLowerCase() === row.owner;

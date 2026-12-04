@@ -17,7 +17,7 @@ import {
 import { getProtocolNetworks } from "../protocol/networks";
 import { localClient, verifiedRoute, type LocalDomain } from "../gateway/transport";
 import type { LocalRoute, TransactionQuote, WalletTransaction } from "../gateway/types";
-import type { AssetChain } from "./types";
+import { maxAssetUnits, type AssetChain, type CustodyAccounting } from "./types";
 import {
   currentRobinhoodManifest,
   getPublicOperatorAccess,
@@ -87,6 +87,55 @@ export function assetEndpoint(route: AssetRoute, chain: AssetChain) {
 export function assetClient(chain: AssetChain) {
   return isRobinhoodChain(chain) ? robinhoodClient(chain) : localClient(chain);
 }
+
+// All liabilities, including remote balances and in-flight bridge debits, are
+// backed on the canonical chain. Direct token transfers are merely surplus.
+export async function readCustodyAccounting(route: AssetRoute): Promise<CustodyAccounting> {
+  const chain = route.sourceChain;
+  const standalone = isRobinhoodChain(chain);
+  const client = assetClient(chain);
+  const block = await client.getBlock({ blockTag: standalone ? "finalized" : "latest" });
+  if (block.number === null || !block.hash) throw new Error("Canonical custody block unavailable.");
+  const blockNumber = block.number;
+  const vault = { address: route.assets.canonical, abi: assetAbi, blockNumber } as const;
+  const [escrow, backing, pending, limit] = await Promise.all([
+    client.readContract({
+      address: route.assets.token,
+      abi: tokenAbi,
+      functionName: "balanceOf",
+      args: [vault.address],
+      blockNumber,
+    }),
+    client.readContract({ ...vault, functionName: "backing" }),
+    client.readContract({ ...vault, functionName: "pendingDeposits" }),
+    client.readContract({ ...vault, functionName: "maxBacking" }),
+  ]);
+  if ((await client.getBlock({ blockNumber })).hash !== block.hash)
+    throw new Error("The canonical custody block changed. Retry the accounting check.");
+  const liabilities = backing + pending;
+  // Pending local deposits reserve issuance capacity at request time. On a
+  // standalone deployment they remain refundable until the operator credits them.
+  const reserved = standalone ? backing : liabilities;
+  if (escrow < liabilities || limit !== maxAssetUnits || reserved > limit)
+    throw new Error("Canonical mock asset custody is inconsistent. Settlement is paused.");
+  return {
+    chain,
+    blockNumber: blockNumber.toString(),
+    blockHash: block.hash,
+    escrowUnits: escrow.toString(),
+    backingUnits: backing.toString(),
+    pendingDepositUnits: pending.toString(),
+    surplusUnits: (escrow - liabilities).toString(),
+    shieldHeadroomUnits: (limit - reserved).toString(),
+    maxBackingUnits: limit.toString(),
+  };
+}
+
+export function checkShieldCapacity(custody: CustodyAccounting, units: bigint) {
+  if (units > BigInt(custody.shieldHeadroomUnits))
+    throw new Error("The Shield amount exceeds the available mock asset issuance capacity.");
+}
+
 export async function quoteAssetTransaction(
   chain: AssetChain,
   tx: WalletTransaction,
@@ -106,7 +155,9 @@ export async function writeAssetSettlement(
   args: readonly [Hex, Hex, Hex, Hex, Hex],
 ) {
   const endpoint = assetEndpoint(route, chain);
-  if (!isRobinhoodChain(chain))
+  if (!isRobinhoodChain(chain)) {
+    // Local Shields already reserved their capacity on deposit.
+    await readCustodyAccounting(route);
     return assetOperator(chain, route).writeContract({
       chain: null,
       address: endpoint,
@@ -114,6 +165,7 @@ export async function writeAssetSettlement(
       functionName: "settle",
       args,
     });
+  }
   if (publicOperatorMode() !== "file") throw new Error("The operator confirms settlements in its wallet.");
   const data = await eligibleSettlementData(route, chain, args);
   return submitOperatorSettlement(chain, route.operator, endpoint, args[0], data);
@@ -143,6 +195,8 @@ async function eligibleSettlementData(route: AssetRoute, chain: RobinhoodChain, 
     request[5] !== 1
   )
     throw new Error("This request is not eligible for sponsored settlement.");
+  const custody = await readCustodyAccounting(route);
+  if (request[2] === 0) checkShieldCapacity(custody, request[4]);
   return encodeFunctionData({ abi: assetAbi, functionName: "settle", args });
 }
 
