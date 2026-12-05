@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useProtocolWallet } from "@/components/wallet/wallet-access";
+import { useConsole } from "./shell";
 import {
   decryptExecution,
   engineFetch,
@@ -31,6 +32,7 @@ export function EnginePanel() {
 }
 
 function EngineWorkspace({ address, executionId }: { address: string; executionId: string | null }) {
+  const { overview } = useConsole();
   const [tab, setTab] = useState<(typeof tabs)[number]>("Compute");
   const [a, setA] = useState("17"),
     [b, setB] = useState("25");
@@ -78,7 +80,7 @@ function EngineWorkspace({ address, executionId }: { address: string; executionI
 
   async function run(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || overview?.historyError) return;
     setError("");
     setResult(null);
     setCurrent(null);
@@ -180,7 +182,7 @@ function EngineWorkspace({ address, executionId }: { address: string; executionI
                 65,025 within the BFV plaintext modulus of 1,032,193.
               </p>
             </div>
-            <button className="pc-button pc-primary" disabled={!!busy} type="submit">
+            <button className="pc-button pc-primary" disabled={!!busy || !!overview?.historyError} type="submit">
               Execute Encrypted Computation
             </button>
             <p className="pc-muted">
@@ -270,7 +272,7 @@ function EngineWorkspace({ address, executionId }: { address: string; executionI
         <div className="pc-panel pc-stack">
           <h2>Execution history</h2>
           {!history ? (
-            <p role="status">Loading executions…</p>
+            <p role="status">{error ? "Execution history unavailable." : "Loading executions…"}</p>
           ) : !history.executions.length ? (
             <p className="pc-empty">No encrypted executions for this wallet yet.</p>
           ) : (
@@ -342,7 +344,7 @@ function EngineWorkspace({ address, executionId }: { address: string; executionI
             local encryption key.
           </p>
           {!history ? (
-            <p role="status">Loading ciphertexts…</p>
+            <p role="status">{error ? "Ciphertext history unavailable." : "Loading ciphertexts…"}</p>
           ) : !history.ciphertexts.length ? (
             <p className="pc-empty">Ciphertexts you register with the Engine or Gateway will appear here.</p>
           ) : (

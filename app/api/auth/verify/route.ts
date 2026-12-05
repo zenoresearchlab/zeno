@@ -1,12 +1,13 @@
 import type { NextRequest } from "next/server";
-import { authenticate, SESSION_SECONDS } from "@/lib/auth/session";
-import { assertSameOrigin, authBody, authDb, authErrorResponse, authJson, challengeCookie, sessionCookie, setAuthCookie, supportedChainIds } from "@/lib/auth/server";
+import { SESSION_SECONDS } from "@/lib/auth/session";
+import { getWorkspaceWalletStore } from "@/lib/auth/workspace-store";
+import { assertSameOrigin, authBody, authErrorResponse, authJson, challengeCookie, sessionCookie, setAuthCookie, supportedChainIds } from "@/lib/auth/server";
 
 export async function POST(request: NextRequest) {
   try {
     const origin = assertSameOrigin(request);
     const { signature } = await authBody(request);
-    const result = await authenticate(authDb(), request.cookies.get(challengeCookie)?.value, signature, origin, supportedChainIds(), request.cookies.get(sessionCookie)?.value);
+    const result = await getWorkspaceWalletStore().verify(request.cookies.get(challengeCookie)?.value, signature, origin, supportedChainIds(), request.cookies.get(sessionCookie)?.value);
     const response = authJson({ session: result.session });
     setAuthCookie(response, challengeCookie, "", origin, 0);
     setAuthCookie(response, sessionCookie, result.token, origin, SESSION_SECONDS);

@@ -1,6 +1,6 @@
 # USDG balance proofs
 
-This directory contains the development prover and Solidity verifier for the single-chain Robinhood USDG vault candidate. Each holder proves a balance change locally. The vault checks the proof before updating its commitments or releasing USDG. The App has no USDG deposit flow or verified mainnet vault address. [Vault and deployment status](../../docs/robinhood-deployment.md#native-usdg-vault)
+This directory contains the development prover and Solidity verifier for the single-chain Robinhood USDG vault candidate. Each holder proves a balance change locally. The vault checks the proof before updating its commitments or releasing USDG. The App enables its USDG vault operations when a verified deployment is configured. [Vault and deployment status](../../docs/robinhood-deployment.md#native-usdg-vault)
 
 ## Run the development workflow
 
@@ -22,8 +22,10 @@ The circuit tests exercise valid and invalid private inputs against the compiled
 
 ## Holder workflow
 
+For App imports, use the local companion to prepare Shield, recipient approvals, two-party transfers and Unshield. It writes the previous and next openings to a private recovery file before releasing the corresponding packet. [Holder commands and recovery](../../docs/usdg-holder.md)
+
 1. Read `domainSeparator()` and each current `balanceRef(holder)` from the intended vault. Use the complete public `Transition` tuple from the vault ABI. A new holder has a zero reference, value and salt. An existing holder needs the value and secret salt for their current reference.
-2. Generate a fresh balance salt with `randomSalt()` and compute the next reference with `balanceRef({domain, holder, value, salt})`. For a transfer, the two participants privately agree on the amount and its fresh salt. They compute `amountRef({domain, sender, recipient, nonce, value, salt})` and exchange their **public** next references. Each keeps their own balance values and salts. The repository supplies the proof primitives. Authenticated private delivery and durable wallet storage are separate integrations.
+2. Generate a fresh balance salt with `randomSalt()` and compute the next reference with `balanceRef({domain, holder, value, salt})`. For a transfer, the two participants privately agree on the amount and its fresh salt. They compute `amountRef({domain, sender, recipient, nonce, value, salt})` and exchange their **public** next references. Each keeps their own balance values and salts. The repository supplies the proof primitives. The companion saves each holder’s openings locally. The participants choose an authenticated private channel for the payment offer.
 3. Each holder checks both addresses, the amount, the current state and the vault’s `statementHash(transition)`. Persist the new opening and its statement before signing. Keep the previous opening until the transition is finalized. If another transfer settles first, read the current references again and prepare a new statement.
 4. Each holder runs the prover on their device. The CLI accepts private JSON on stdin and returns only `{proof, publicSignals}` on stdout. Use exact decimal strings for integer values in JSON. The input fields are `domain`, `statement` (optional cross-check), `transition`, `leg`, `oldValue`, `oldSalt`, `newValue`, `newSalt`, `amount` and `amountSalt`. Amounts are in base units. For Shield and Unshield, `amountSalt` is zero. Use a trusted local artifact set. Feed input from the wallet process, or set `HOLDER_INPUT_FILE` to an owner-readable file outside the repository.
 

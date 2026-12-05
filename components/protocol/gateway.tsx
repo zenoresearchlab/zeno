@@ -45,8 +45,8 @@ export function GatewayPanel() {
           setTab("Activity");
         }
       })
-      .catch(() => {
-        if (mounted) setFeedback("Gateway availability could not be loaded.");
+      .catch((error) => {
+        if (mounted) setFeedback(error instanceof Error ? error.message : "Gateway availability could not be loaded.");
       });
     return () => {
       mounted = false;
@@ -152,7 +152,8 @@ export function GatewayPanel() {
           </button>
         ))}
       </nav>
-      {tab === "Messaging" && (
+      {!snapshot && !feedback && <p className="pc-muted" role="status">Loading Gateway records…</p>}
+      {snapshot && tab === "Messaging" && (
         <div className="pc-grid">
           <section className="pc-panel pc-stack">
             <h2>Compose a request</h2>
@@ -317,7 +318,7 @@ export function GatewayPanel() {
           </aside>
         </div>
       )}
-      {tab === "Activity" && (
+      {snapshot && tab === "Activity" && (
         <section className="pc-panel pc-stack">
           <h2>Message explorer</h2>
           {!snapshot?.messages.length ? (
@@ -423,7 +424,7 @@ export function GatewayPanel() {
           )}
         </section>
       )}
-      {tab === "Requests" && (
+      {snapshot && tab === "Requests" && (
         <section className="pc-panel pc-stack">
           <h2>Computation requests &amp; recipient permissions</h2>
           {!snapshot?.messages.some((m) => m.mode === "compute") ? (

@@ -1,34 +1,23 @@
-import { getWalletSession, assertSameOrigin } from "../auth/server";
-import { getProtocolDb } from "../protocol/db";
+import { getWalletSession, assertSameOrigin, authErrorResponse, authJson } from "../auth/server";
+import { getWorkspaceWalletStore } from "../auth/workspace-store";
+import { ProtocolStorageUnavailable } from "../protocol/db";
 import type { Address } from "./types";
 
 type Session = { address: Address; chainId: number };
 export async function withWallet(request: Request, handler: (session: Session) => Promise<unknown>) {
-  const session = await getWalletSession();
-  if (!session) return Response.json({ error: "Wallet authentication required." }, { status: 401 });
-  const write = request.method !== "GET";
-  if (write) {
-    try {
-      assertSameOrigin(request);
-    } catch {
-      return Response.json({ error: "Untrusted request origin." }, { status: 403 });
-    }
-  }
-  const conn = getProtocolDb(),
-    bucket = Math.floor(Date.now() / 60000);
-  conn.exec(
-    "CREATE TABLE IF NOT EXISTS gateway_limits(owner TEXT NOT NULL,action TEXT NOT NULL,bucket INTEGER,used INTEGER,PRIMARY KEY(owner,action))",
-  );
-  const limit = conn
-    .prepare(
-      "INSERT INTO gateway_limits VALUES(?,?,?,1) ON CONFLICT(owner,action) DO UPDATE SET bucket=excluded.bucket, used=CASE WHEN bucket=excluded.bucket THEN used+1 ELSE 1 END RETURNING used",
-    )
-    .get(session.address.toLowerCase(), write ? "write" : "read", bucket);
-  if (Number(limit?.used) > (write ? 45 : 120))
-    return Response.json({ error: "Too many requests. Try again in a minute." }, { status: 429 });
+  let session: Session | null;
+  try {
+    session = await getWalletSession();
+    if (!session) return authJson({ error: "Wallet authentication required." }, 401);
+    const write = request.method !== "GET";
+    if (write) assertSameOrigin(request);
+    const bucket = `gateway:${write ? "write" : "read"}:${session.address.toLowerCase()}`;
+    await getWorkspaceWalletStore().limit(bucket, write ? 45 : 120);
+  } catch (e) { return authErrorResponse(e); }
   try {
     return Response.json(await handler(session), { headers: { "Cache-Control": "private, no-store" } });
   } catch (e) {
+    if (e instanceof ProtocolStorageUnavailable) return authJson({ error: e.message }, 503);
     // Never return RPC request bodies, transaction encodings or library exceptions.
     const error =
       e instanceof Error && Object.getPrototypeOf(e) === Error.prototype

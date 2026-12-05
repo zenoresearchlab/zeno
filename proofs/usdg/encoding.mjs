@@ -32,13 +32,18 @@ function typedDigest(domain, fields) {
   return keccak256(concatHex(["0x1901", domain, keccak256(fields)]));
 }
 
-/** Reproduce vault.statementHash(t). domain is the vault's 32-byte domainSeparator(). */
-export function statementHash(domain, t) {
+/** Reproduce vault.requestId(t) using the vault's domainSeparator(). */
+export function requestId(domain, t) {
   word(domain);
-  const request = typedDigest(domain, encodeAbiParameters(requestFields, [
+  return typedDigest(domain, encodeAbiParameters(requestFields, [
     requestType, Number(unsigned(t.kind, 3n)), getAddress(t.owner), getAddress(t.recipient),
     word(t.nonce), unsigned(t.publicAmount, uint256Limit), word(t.amountCommitment),
   ]));
+}
+
+/** Reproduce vault.statementHash(t). domain is the vault's 32-byte domainSeparator(). */
+export function statementHash(domain, t) {
+  const request = requestId(domain, t);
   return typedDigest(domain, encodeAbiParameters(stateFields, [
     transitionType, request, word(t.previousOwner), word(t.nextOwner),
     word(t.previousRecipient), word(t.nextRecipient),

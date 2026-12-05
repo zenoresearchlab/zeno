@@ -53,7 +53,8 @@ export function ProtocolOverview() {
       <button className="pc-button" onClick={refresh}>Refresh status</button>
     </header>
     {error && <p role="alert" className="pc-notice">{error}</p>}
-    <dl className="pc-metrics">{counters.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{overview ? overview.metrics[key] : "—"}</dd></div>)}</dl>
+    {overview?.historyError && <p className="pc-notice" role="status">{overview.historyError}</p>}
+    <dl className="pc-metrics">{counters.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{overview?.metrics?.[key] ?? "—"}</dd></div>)}</dl>
     <div className="pc-overview-pair">
       <Architecture />
       <section className="pc-panel"><h2>Protocol components</h2><div className="pc-component-list">
@@ -62,9 +63,9 @@ export function ProtocolOverview() {
     </div>
     <section className="pc-panel"><h2>Network connectivity</h2><NetworkConnectivity /></section>
     <div className="pc-overview-pair">
-      <section className="pc-panel"><h2>Recent activity</h2>{overview?.activity.length ? <ul className="pc-feed">{overview.activity.map(event =>
+      <section className="pc-panel"><h2>Recent activity</h2>{overview?.activity?.length ? <ul className="pc-feed">{overview.activity.map(event =>
         <li key={event.id}><Link href={event.href}><strong>{event.title}</strong><span>{event.status} · {new Date(event.at).toLocaleString()}</span></Link></li>)}</ul>
-        : <div className="pc-empty">{overview ? "No protocol activity for this wallet yet." : "Awaiting workspace records."}</div>}</section>
+        : <div className="pc-empty">{overview?.historyError ? "Activity history unavailable." : overview ? "No protocol activity for this wallet yet." : "Awaiting workspace records."}</div>}</section>
       <section className="pc-panel"><h2>Protocol status</h2><dl className="pc-facts">
         <div><dt>Gateway transport</dt><dd>{overview ? observedStatus(overview.gateway.available, "Local Only") : "Checking"}</dd></div>
         <div><dt>BFV evaluator</dt><dd>{overview ? observedStatus(overview.engineAvailable, "Experimental") : "Checking"}</dd></div>

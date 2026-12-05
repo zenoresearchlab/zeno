@@ -3,6 +3,7 @@
   "repository": "github:zenoresearchlab/zeno",
   "version": "0.1.0",
   "private": true,
+  "engines": { "node": "24.x" },
   "workspaces": ["packages/sdk/zeno-sdk"],
   "scripts": {
     "predev": "npm run build --workspace @zenoresearchlab/sdk",
@@ -27,7 +28,7 @@
     "assets:relay:testnet": "node --import ./scripts/robinhood-testnet.mjs --import tsx scripts/assets-relay.ts",
     "contracts:compile": "node scripts/compile-local-contracts.mjs",
     "test:assets": "node --import tsx --test tests/asset-crypto.test.mjs tests/asset-contracts.test.mjs tests/asset-sdk.test.mjs tests/asset-relay.test.mjs tests/assets-e2e.test.mjs",
-    "test": "node --test tests/privacy-demo.test.mjs tests/private-ai.test.mjs tests/wallet-auth.test.mjs tests/engine.test.mjs && node tests/run-dashboard-tests.mjs",
+    "test": "node --test tests/privacy-demo.test.mjs tests/private-ai.test.mjs tests/wallet-auth.test.mjs tests/engine.test.mjs && node tests/run-dashboard-tests.mjs && node --import tsx --test tests/hosted-wallet-auth.test.mjs tests/vercel-protocol-ledger.test.mjs",
     "test:gateway": "node --import tsx --test tests/gateway.test.mjs tests/bridge-testnet-preflight.test.mjs"
   },
   "dependencies": {

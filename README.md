@@ -22,9 +22,19 @@ Open [ZENO App](http://localhost:3000/app) to use confidential assets, or [ZENO 
 
 The testnet launcher selects Robinhood Testnet (46630). Use **Testnet** or **Mainnet** in the dashboard header to switch your wallet and sign in on that network. Start `npm run assets:relay:testnet` in another terminal to index the testnet installation. Shield, Send and Unshield unlock once its deployment is verified and the operator is ready. [Run the testnet trial](docs/robinhood-deployment.md#try-the-dashboard-on-testnet)
 
+### Wallet sign-in on Vercel
+
+1. Connect an **Upstash for Redis** database to the Vercel project and select **Production** as an environment. The App uses this shared store for wallet challenges, session tokens and API rate limits across function instances. [Vercel Marketplace integration](https://vercel.com/marketplace/upstash)
+2. In **Settings → Environment Variables**, check for either matching server-side pair: `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, or `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Use the HTTPS REST endpoint and a read/write token. Keep the token out of browser variables and source control. [Upstash REST configuration](https://upstash.com/docs/redis/features/restapi)
+3. Deploy the updated code with Node.js 24. If you changed environment variables after the last deployment, redeploy. Open `/app`, connect the wallet, sign the challenge, and reload the page to confirm the session is restored.
+
+If sign-in reports missing storage, check that both variables belong to the environment you deployed. For previews, connect a preview database or use a distinct namespace. The default namespace includes the project, environment, preview branch and asset profile. Set `ZENO_AUTH_NAMESPACE` explicitly when multiple services should share sessions, for example a separately hosted asset key service. Use **the same namespace only within the same trusted environment**. Users sign in again after changing the session store or namespace.
+
+Local development and persistent Node hosts use SQLite by default. On Vercel, wallet login and the native USDG deployment check work independently of the protocol ledger. Mock settlement, Engine records and Gateway history still need a backend with persistent storage. [Vercel function filesystems](https://vercel.com/docs/functions/runtimes#file-system-support)
+
 ## Robinhood Mainnet USDG candidate
 
-The first real-value target is a single-chain vault for native Paxos USDG. A development prover and Solidity verifier support Shield, confidential transfer and Unshield. The end-to-end test verifies real Groth16 proofs against the vault with a test token. Production parameters, independent review, wallet recovery and a verified mainnet installation are outstanding. The active App uses its existing mock-token profile. [Run the proof workflow](proofs/usdg/README.md) · [Production preparation and custody model](docs/robinhood-deployment.md#native-usdg-vault)
+Open **ZENO App → USDG vault** for native Paxos USDG on Robinhood Mainnet. The wallet can request or refund a deposit, settle Shield and Unshield proofs, and approve or execute a confidential transfer. Both holders run the companion on their devices and retain their own recovery files. The App checks the released vault and verifier before enabling transactions. This checkout includes no verified mainnet installation or production parameters. The two-wallet integration test uses real Groth16 proofs and a test token on an isolated chain. [USDG workspace](http://localhost:3000/app/usdg) · [Holder instructions](docs/usdg-holder.md) · [Mainnet release configuration](docs/robinhood-deployment.md#connect-the-app-to-the-verified-release)
 
 ## Try ZENO Assets
 

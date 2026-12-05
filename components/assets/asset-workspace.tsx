@@ -210,9 +210,14 @@ function AccountAssets({ activity }: { activity: boolean }) {
     <div className={styles.workspace}>
       <header className={styles.pageHeading}>
         <h1>{activity ? "Activity" : "Assets"}</h1>
-        <span className={styles.networkLabel}>
-          <Icon name="network" />{displayNetwork}
-        </span>
+        <div className={styles.buttons}>
+          <span className={styles.networkLabel}><Icon name="network" />{displayNetwork}</span>
+          {session.chainId === networks.mainnet.id && (
+            <Link href={activity ? "/app/usdg#usdg-transactions" : "/app/usdg"} className={styles.textButton}>
+              {activity ? "USDG transactions" : "Open USDG vault"} <span aria-hidden="true">→</span>
+            </Link>
+          )}
+        </div>
       </header>
       {!state && !syncError && !error && (
         <p className={styles.note} role="status">

@@ -1,5 +1,6 @@
 import { assertSameOrigin, authErrorResponse, getWalletSession } from "../auth/server";
-import { getProtocolDb } from "../protocol/db";
+import { WalletAuthError } from "../auth/session";
+import { getProtocolDb, ProtocolStorageUnavailable } from "../protocol/db";
 import { EngineError } from "./store";
 
 export async function withEngineWallet(
@@ -35,8 +36,9 @@ export async function withEngineWallet(
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
+    if (error instanceof WalletAuthError) return authErrorResponse(error);
     return Response.json(
-      { error: error instanceof EngineError ? error.message : "The Engine is currently unavailable." },
+      { error: error instanceof EngineError || error instanceof ProtocolStorageUnavailable ? error.message : "The Engine is currently unavailable." },
       {
         status: error instanceof EngineError ? error.status : 503,
         headers: { "Cache-Control": "private, no-store" },

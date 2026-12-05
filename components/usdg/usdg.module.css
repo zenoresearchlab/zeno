@@ -1,0 +1,20 @@
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.modes { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--pc-line); }
+.modes button { border-radius: 5px; padding: 7px 12px; font-size: .87rem; font-weight: 550; color: var(--pc-muted); }
+.modes button[aria-pressed=true] { color: var(--pc-text); background: var(--pc-soft); }
+.form, .review { display: grid; gap: 14px; min-width: 0; }
+.review { background: var(--pc-soft); border-radius: 7px; padding: 14px; }
+.facts { margin: 0; }
+.facts > div { display: grid; gap: 3px; padding: 8px 0; }
+.facts > div + div { border-top: 1px solid var(--pc-line); }
+.facts dt, .meta { font-size: .8rem; color: var(--pc-muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.history { list-style: none; padding: 0; margin: 0; }
+.history li { padding-block: 12px; display: grid; gap: 4px; }
+.history li + li { border-top: 1px solid var(--pc-line); }
+.history summary { cursor: pointer; font-size: .82rem; }
+.history button { justify-self: start; }
+.heading { display: flex; gap: 7px 15px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.heading a { font-size: .82rem; text-decoration: underline; text-underline-offset: 3px; }
+.normalLink { text-decoration: underline; text-underline-offset: 3px; }
+.file { max-width: 100%; font-size: .85rem; }

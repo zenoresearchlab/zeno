@@ -12,6 +12,7 @@ export function ContractsPanel() {
   const { session, provider } = useProtocolWallet();
   const [tab, setTab] = useState("My Contracts"),
     [snapshot, setSnapshot] = useState<Registry | null>(null);
+  const [registryError, setRegistryError] = useState("");
   const [kind, setKind] = useState<string>("CrossChainReceiver"),
     [address, setAddress] = useState(""),
     [parameter, setParameter] = useState(""),
@@ -29,10 +30,10 @@ export function ContractsPanel() {
     let current = true;
     protocolJson<Registry>("contracts")
       .then((data) => {
-        if (current) setSnapshot(data);
+        if (current) { setSnapshot(data); setRegistryError(""); }
       })
-      .catch(() => {
-        if (current) setNotice("Could not load the contract registry.");
+      .catch((error) => {
+        if (current) setRegistryError(error instanceof Error ? error.message : "Could not load the contract registry.");
       });
     return () => {
       current = false;
@@ -131,7 +132,8 @@ export function ContractsPanel() {
           </button>
         ))}
       </nav>
-      {tab === "My Contracts" && (
+      {!snapshot && <p className="pc-notice" role="status">{registryError || "Loading the contract registry…"}</p>}
+      {snapshot && tab === "My Contracts" && (
         <section className="pc-panel pc-stack">
           <h2>Verified deployments</h2>
           {!snapshot?.deployments.length ? (
@@ -224,10 +226,10 @@ export function ContractsPanel() {
             </pre>
           </details>
           <p className="pc-muted">{template.instructions}</p>
-          {templateReady && (
+          {templateReady && snapshot && (
             <p className="pc-muted">
-              {!snapshot?.available
-                ? snapshot?.reason || "Checking verified endpoints…"
+              {!snapshot.available
+                ? snapshot.reason || "Verified endpoints unavailable."
                 : session.chainId !== 31338
                   ? "Select Local destination and authenticate to deploy."
                   : "The wallet approves each transaction. These contracts are experimental."}
@@ -266,7 +268,7 @@ export function ContractsPanel() {
           )}
         </section>
       )}
-      {tab === "Interaction" && (
+      {snapshot && tab === "Interaction" && (
         <section className="pc-panel pc-stack">
           <h2>Contract interaction</h2>
           <label className="pc-field">

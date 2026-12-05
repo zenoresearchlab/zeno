@@ -2,7 +2,7 @@
 
 ## Native USDG vault
 
-The target for the first real-value release is a single USDG vault on Robinhood Mainnet (chain ID 4663). The vault source is [RobinhoodUsdGVerificationVault.sol](../contracts/RobinhoodUsdGVerificationVault.sol). It has no public deployment address in this checkout. The existing App, ledger, key service and relay still serve the separate mock-token profile. Deposits for this candidate are unavailable to users.
+The native USDG workspace is at `/app/usdg` on Robinhood Mainnet (chain ID 4663). The App enables wallet operations after verifying the deployed vault, verifier and issuer against the release configuration. This checkout ships without a verified production address or production proof parameters. [Vault source](../contracts/RobinhoodUsdGVerificationVault.sol) · [Holder instructions](usdg-holder.md)
 
 Robinhood and Paxos both list `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168` as the native USDG token. Its six decimal places make one USDG equal to 1,000,000 base units. Paxos lists a separate OFT adapter for messaging. The vault pins the ERC-20 proxy address. A future cross-chain release would also need proof of a remote debit, authenticated peers, finality and recovery on both chains. [Robinhood token registry](https://docs.robinhood.com/chain/contracts/) · [Paxos mainnet contracts](https://docs.paxos.com/guides/stablecoin/usdg/mainnet)
 
@@ -14,7 +14,7 @@ Robinhood and Paxos both list `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168` as th
 | Confidential transfer | The recipient checks and saves the opening of their proposed new balance, then authorizes that exact transition statement. The sender submits the transfer. The vault consumes the recipient’s approval and updates both commitments atomically after the proof establishes a matching debit and credit. Either wallet can decline the transfer, and the recipient can revoke an unused approval. |
 | Unshield | The holder presents a proof for the confidential debit and redeems the public amount to their own wallet. The vault updates backing and checks the actual token movement. |
 | Pause and cap | The deployment starts paused. The guardian controls admission. Pending plus settled backing cannot exceed the constructor cap. Pausing new deposits and transfers preserves owner cancellation, completion of outstanding deposits and verified exits. |
-| Disclosure and recovery | Public observers can see addresses, commitments, deposits and redemptions. Confidential reads still need a separate authenticated disclosure service and recoverable witness material. A state commitment alone cannot restore a witness or a decryption key. |
+| Holder balance and recovery | Public observers can see addresses, commitments, deposits and redemptions. The holder companion reads a private balance by matching the saved opening to the vault's current commitment. It saves the previous and proposed openings so a holder can recover after settlement or cancellation. |
 
 For Shield, the owner first calls `requestShield(nonce, amount)`. The resulting request ID identifies the pending entry for `cancelShield(id)` or the later `execute(transition, proof)`. For transfers, the recipient checks the proposed state and obtains the contract’s `statementHash(transition)` from the verified deployment. They authorize it with `setIncomingApproval(statement, true)`. Passing `false` revokes an unused approval. The sender then calls `execute` with the exact transition and proof. Unshield also uses `execute`; the recipient field must equal the owner. A changed balance reference requires a fresh statement and proof.
 
@@ -55,12 +55,31 @@ On 4 December 2026 the public network and issuer records agreed on the token add
      --cap-units "$USDG_EXPOSURE_CAP_UNITS"
    ```
 
-4. Before a signer approves a deployment, independently review the vault, the actual verifier circuit and proof system, the parameters and release bytecode. Connect the prover, owner-authorized wallet flow and disclosure service to a new deployment-scoped ledger. Verify witness availability, owner cancellation, a complete redemption and restoration from backup. The existing `node-seal` binding includes an outdated native runtime with a critical upstream security update. Review and test a fixed runtime separately wherever real-user ciphertext enters the system. [Dependency review](development/documentation-review.md#dependency-recommendation)
+4. Before a signer approves a deployment, independently review the vault, circuit, verifier, parameters and release bytecode. Rehearse witness backup, cancellation, redemption and restoration with the release artifacts. USDG holders use their own openings and approve their own state transitions.
 5. Record the finalized creation receipt and verify the actual runtime, issuer address, verifier and code hash, guardian, cap, paused state and initial liabilities at a common finalized checkpoint. Publish a deposit address in the product only after the application validates this new installation. The mock installer, its manifest format and its operator settlement path cannot be reused as evidence for a USDG deployment.
 
 The vault, token-preflight and unsigned-planner suite includes fast contract tests with a preselected proof fixture. A separate end-to-end test deploys the Solidity verifier with the key generated from the actual circuit. It shields with a test token, settles a private transfer and lets both holders redeem during a pause. The vault rejects altered proofs and reuse across vaults. Run both suites when reviewing a release. [Groth16 tests](../proofs/usdg/README.md#run-the-development-workflow)
 
-The production backend needs an HTTPS origin, durable storage for the ledger and key material, a running settlement service and a restore procedure. Provision a separate production profile so historical mock ciphertexts, grants, addresses and keys cannot be interpreted as USDG state. A public documentation or frontend deployment alone does not supply these services.
+### Connect the App to the verified release
+
+Set these server environment variables from the reviewed release record. The only credential-bearing setting in this table is the optional provider URL. Keep it server-side. The holder companion checks the artifact manifest and its proving files locally.
+
+| Environment variable | Value |
+| --- | --- |
+| `ZENO_ROBINHOOD_RPC_URL` | Robinhood Mainnet archive endpoint supporting finalized blocks and canonical EIP-1898 state reads |
+| `ZENO_USDG_VAULT_ADDRESS` | Deployed verification vault address |
+| `ZENO_USDG_VAULT_DEPLOYMENT_TX` | Finalized direct creation transaction hash for this vault |
+| `ZENO_USDG_VAULT_CODE_HASH` | Keccak-256 of its deployed runtime, including constructor immutables |
+| `ZENO_USDG_VERIFIER_ADDRESS` | Deployed verifier with the reviewed circuit-specific key |
+| `ZENO_USDG_VERIFIER_CODE_HASH` | Keccak-256 of its independently reproduced runtime |
+| `ZENO_USDG_ISSUER_PROXY_CODE_HASH` | Reviewed USDG proxy runtime hash |
+| `ZENO_USDG_ISSUER_IMPLEMENTATION` | Reviewed implementation address in the issuer's EIP-1967 slot |
+| `ZENO_USDG_ISSUER_IMPLEMENTATION_CODE_HASH` | Reviewed implementation runtime hash |
+| `ZENO_USDG_ARTIFACT_MANIFEST_SHA256` | SHA-256 of the approved proof release's exact `manifest.json` bytes, as 64 lowercase hex digits without a prefix |
+
+Visit **ZENO App → USDG vault**. The App reads `GET /api/protocol/usdg` for the verified deployment. Each signing action rechecks the release, checks the selected account and network, compares the wallet provider's contracts to the pinned deployment, and simulates the call. The owner can refund a pending Shield by request ID. The vault accepts pending Shield proofs and redemptions during an admission pause, subject to token transfer availability. The guardian opens new deposits and transfers through the verified vault after completing the release checks.
+
+Wallets pay their own gas. Each holder prepares proofs locally and keeps a backup of the previous and proposed private openings before submitting the corresponding state transition. Public deposit receipts provide the nonce, amount and request ID needed to recover an interrupted deposit. [Use the holder companion](usdg-holder.md)
 
 ## Existing mock USDC trial
 

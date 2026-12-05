@@ -55,7 +55,7 @@ export const statusArticle: Article = {
         ["TypeScript SDK", "Implemented", "The @zenoresearchlab/sdk workspace package supports same-origin wallet sessions and can be installed from a local tarball."],
         ["Robinhood mock asset trial", "Testnet", "Same-chain profile on 46630. Requires a finalized, verified installation, configured settlement and admission under its wallet policy."],
         ["Robinhood mock asset trial", "Restricted Deployment", "Same-chain mainnet profile on 4663. Requires an admitted wallet, functioning operator and verified mock vault. Gas costs real ETH."],
-        ["Native USDG custody", "Unavailable", "A development prover and Solidity verifier cover Shield, transfer and Unshield in the vault candidate. Real USDG deposits require production proof parameters, independent review, wallet recovery and a verified mainnet installation."],
+        ["Native USDG custody", "Unavailable", "The App and holder companion support Shield, transfer and Unshield. This release has no verified mainnet installation or production proof parameters."],
         ["Public confidential bridge", "Unavailable", "Neither Robinhood vault has a remote peer. A read-only transport preflight cannot authorize a ZENO message or mint a credit."],
         ["Post-quantum authentication", "Planned", "ML-DSA authentication and hybrid channels are research. Wallet and operator signatures remain classical."],
         ["Distributed key management", "Planned", "Threshold decryption, independent key holders and production rotation procedures remain research."],
@@ -103,7 +103,9 @@ export const deploymentArticle: Article = {
     </> },
     { id: "native-usdg", title: "Native USDG release candidate", body: <>
       <p>USDG is the first real-value asset targeted for a single-chain ZENO vault on Robinhood Mainnet. Paxos publishes its token proxy at <code>0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168</code>. This address belongs to the issuer’s ERC-20. ZENO has no verified USDG deposit address in this release.</p>
-      <p>The development prover generates a Groth16 proof for each holder’s balance change. For a transfer the verifier checks both proofs against the same committed amount, and the recipient approves the exact new state. An isolated EVM exercises this flow with a test token. Production still needs independently reviewed parameters and contracts, wallet recovery and a verified mainnet installation. The current App uses its separate mock-token manifest.</p>
+      <p>In the USDG workspace, a wallet can request a deposit, refund an unsettled deposit, submit a Shield or Unshield proof, or authorize a confidential transfer. Each holder runs the companion locally and saves a recovery file before signing. For a transfer, the recipient approves the exact balance update and the sender submits both proofs. Deposits and withdrawals reveal their amounts onchain.</p>
+      <p>The two-wallet flow runs against a test token on an isolated EVM. Public transactions require reviewed ceremony parameters and a verified mainnet installation. The App checks the release before asking a wallet to sign.</p>
+      <p><Link href="/app/usdg">Open the USDG vault</Link> · <a href="https://github.com/zenoresearchlab/zeno/blob/main/docs/usdg-holder.md">Holder commands and recovery</a></p>
       <p><a href="https://docs.paxos.com/guides/stablecoin/usdg/mainnet">Paxos mainnet token directory</a> · <a href="https://docs.robinhood.com/chain/contracts/">Robinhood token registry</a></p>
     </> },
     { id: "public-interoperability", title: "Public transport research", body: <>

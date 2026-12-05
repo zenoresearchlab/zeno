@@ -19,6 +19,7 @@ const links = [
 ];
 const assetLinks = [
   { label: "Assets", path: "/app", icon: "assets" },
+  { label: "USDG vault", path: "/app/usdg", icon: "wallet" },
   { label: "Activity", path: "/app/activity", icon: "receipts" },
   { label: "Settings", path: "/app/settings", icon: "settings" },
 ];
@@ -166,7 +167,7 @@ export function ProtocolShell({ networks, children }: { networks: ProtocolNetwor
             </div>}
             <details ref={account} className="pc-account">
               <summary aria-label="Wallet account"><Icon name="wallet" /> <span>{short(wallet.session.address)}</span></summary>
-              <div><code>{wallet.session.address}</code><Link href="/dashboard/settings" onClick={() => account.current?.removeAttribute("open")}>Settings</Link>
+              <div><code>{wallet.session.address}</code><Link href={app ? "/app/settings" : "/dashboard/settings"} onClick={() => account.current?.removeAttribute("open")}>Settings</Link>
                 {!localActive && localNetworks.map(n => <button key={n.id} type="button" disabled={switchDisabled}
                   onClick={() => { account.current?.removeAttribute("open"); void wallet.switchNetwork(n.id); }}>Switch to {n.name.toLowerCase()}</button>)}
                 <button onClick={() => void wallet.disconnect()}>Disconnect Wallet</button></div>

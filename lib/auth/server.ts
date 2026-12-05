@@ -1,18 +1,17 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { getProtocolDb } from "@/lib/protocol/db";
 import { getProtocolNetworks } from "@/lib/protocol/networks";
-import { checkedOrigin, prepareWalletStore, readWalletSession, WalletAuthError } from "./session";
+import { checkedOrigin, WalletAuthError } from "./session";
+import { getWorkspaceWalletStore } from "./workspace-store";
 
 export const challengeCookie = "zeno_wallet_challenge";
 export const sessionCookie = "zeno_wallet_session";
-export const authDb = () => prepareWalletStore(getProtocolDb());
 export const supportedChainIds = () => getProtocolNetworks().map(network => network.id);
 
 export async function getWalletSession() {
   const token = (await cookies()).get(sessionCookie)?.value;
   if (!token) return null;
-  const session = readWalletSession(authDb(), token);
+  const session = await getWorkspaceWalletStore().read(token);
   return session && supportedChainIds().includes(session.chainId) ? session : null;
 }
 

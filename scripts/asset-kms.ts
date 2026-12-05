@@ -17,7 +17,7 @@ import initialize from "node-seal/throws_wasm_node_umd.js";
 import type { Context } from "node-seal/implementation/context";
 import type { SEALLibrary } from "node-seal/implementation/seal";
 import { isAddress } from "viem";
-import { readWalletSession } from "../lib/auth/session";
+import { getWorkspaceWalletStore } from "../lib/auth/workspace-store";
 import { checkEnvelope, createBfvContext } from "../lib/engine/bfv";
 import { MAX_ASSET_UNITS } from "../lib/assets/asset-client-crypto";
 import {
@@ -199,8 +199,8 @@ async function createPolicy() {
     if (!isAddress(owner) || !matchesAssetNetwork(chain)) return deny();
     return chain + ":" + owner.toLowerCase();
   }
-  function session(token: string) {
-    const verified = readWalletSession(database(), token);
+  async function session(token: string) {
+    const verified = await getWorkspaceWalletStore(process.env, database).read(token);
     if (!verified || !matchesAssetNetwork(verified.chainId)) return deny();
     return verified;
   }
@@ -211,7 +211,7 @@ async function createPolicy() {
     authenticated(stored, first.kind);
   }
 
-  return function policy(command: AssetKmsCommand) {
+  return async function policy(command: AssetKmsCommand) {
     switch (command.action) {
       case "context":
         return publicContext;
@@ -263,7 +263,7 @@ async function createPolicy() {
       }
       case "balance": {
         const scope = account(command.owner, command.chain),
-          reader = session(command.token);
+          reader = await session(command.token);
         if (reader.address.toLowerCase() !== command.owner.toLowerCase() || reader.chainId !== command.chain)
           return deny();
         return command.balance === null
@@ -272,7 +272,7 @@ async function createPolicy() {
       }
       case "amount": {
         account(command.owner, command.chain);
-        const reader = session(command.token).address.toLowerCase();
+        const reader = (await session(command.token)).address.toLowerCase();
         const amount = authenticated(command.amount, "amount", binding(command.binding));
         const row = database()
           .prepare(
@@ -313,7 +313,8 @@ if (process.send) {
   process.on("disconnect", () => process.exit(0));
   process.on("message", async ({ id, command }: { id: number; command: AssetKmsCommand }) => {
     try {
-      process.send?.({ id, ok: true, data: (await ready)(command) });
+      const policy = await ready;
+      process.send?.({ id, ok: true, data: await policy(command) });
     } catch (e) {
       process.send?.({
         id,
