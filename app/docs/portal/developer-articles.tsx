@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Article } from "./types";
 import { CodeBlock, DocTable, Flow } from "./elements";
 
@@ -160,7 +161,7 @@ export const developerArticles: Article[] = [
       </> },
       { id: "addition", title: "Encrypt, evaluate and decrypt", body: <>
         <CodeBlock code={engineExample} language="typescript" />
-        <p>The browser encrypts two integers. The server evaluates the addition on ciphertext and returns an execution record. Decryption fetches the authorized encrypted result and opens it with the original tab’s key. Refreshing the page or clearing the wallet discards that key. The execution metadata remains available in history.</p>
+        <p>The browser encrypts two integers. The server evaluates the addition on ciphertext and returns an execution record. Decryption fetches the authorized encrypted result and opens it with the original tab’s key. Refreshing the page or clearing the wallet discards that key. On Vercel the inputs and result expire 24 hours after the inputs are registered.</p>
       </> },
     ],
   },
@@ -317,6 +318,7 @@ export const developerArticles: Article[] = [
         <p>When verification fails, check that the original nodes still run, both ports and the manifest match, and the wallet signed the expected chain. For a pending operation, resume its original ID in Activity. An unsettled Shield owner can review cancellation on the source chain. An outbound debit already committed to the bridge must complete its destination credit.</p>
       </> },
       { id: "testnet", title: "Use a configured Robinhood testnet installation", body: <>
+        <p>On the hosted App, select Robinhood Testnet, sign in and check the deployment in <Link href="/docs/status">Status</Link>. The Vercel trial keeps its encrypted asset records in Redis and reconciles pending operations as the operator opens Activity. Each settlement requires an operator wallet signature. <a href="https://github.com/zenoresearchlab/zeno/blob/main/docs/robinhood-deployment.md#run-the-testnet-trial-on-vercel-and-upstash">Vercel and Upstash setup</a></p>
         <p>To switch to the separate wallet-mode testnet profile, use <code>npm run dev:testnet</code> and <code>npm run assets:relay:testnet</code> in different terminals. A verified installation on 46630, funded test wallets and a funded settlement operator are prerequisites for completing mock-asset transactions. The operator reviews pending settlements in Activity. The public asset profiles support single-chain operations. Gateway messaging and the asset bridge require the local pair.</p>
       </> },
     ],

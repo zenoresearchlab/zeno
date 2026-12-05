@@ -30,7 +30,9 @@ The testnet launcher selects Robinhood Testnet (46630). Use **Testnet** or **Mai
 
 If sign-in reports missing storage, check that both variables belong to the environment you deployed. For previews, connect a preview database or use a distinct namespace. The default namespace includes the project, environment, preview branch and asset profile. Set `ZENO_AUTH_NAMESPACE` explicitly when multiple services should share sessions, for example a separately hosted asset key service. Use **the same namespace only within the same trusted environment**. Users sign in again after changing the session store or namespace.
 
-Local development and persistent Node hosts use SQLite by default. On Vercel, wallet login and the native USDG deployment check work independently of the protocol ledger. Mock settlement, Engine records and Gateway history still need a backend with persistent storage. [Vercel function filesystems](https://vercel.com/docs/functions/runtimes#file-system-support)
+On Vercel, signed-in wallets can run the standalone BFV Engine using the same Redis integration. Inputs and encrypted results expire 24 hours after registration. The browser keeps the decryption key in its originating tab. The service accepts up to 60 new input pairs per wallet per hour and 160 active pairs per namespace. The local Gateway and its linked executions use a shared SQLite ledger.
+
+The hosted mock USDC trial uses Vercel, Upstash Redis and a settlement operator who signs in a wallet. Once the Testnet contracts are finalized and configured, participants can claim faucet tokens, Shield, Send and Unshield. Public deployment checks are available at `/docs/status` and `/api/status`. [Configure the Testnet trial on Vercel](docs/robinhood-deployment.md#run-the-testnet-trial-on-vercel-and-upstash)
 
 ## Robinhood Mainnet USDG candidate
 

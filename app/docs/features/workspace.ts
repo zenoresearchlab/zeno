@@ -27,6 +27,6 @@ export const workspaceFeatures: FeatureGuide[] = [
       "Select Execute Encrypted Computation. Review the execution ID, output reference, and evaluation time.",
       "Choose Decrypt Result to read the answer. Open the execution and ciphertext views to inspect stored metadata.",
     ],
-    note: "Reloading, disconnecting, or closing the tab discards its key. The execution history remains available to the wallet.",
+    note: "Decrypt in the original tab before reloading, disconnecting or closing it. On Vercel the inputs and result expire 24 hours after registration.",
   },
 ];

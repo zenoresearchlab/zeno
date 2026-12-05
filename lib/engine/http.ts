@@ -1,6 +1,7 @@
 import { assertSameOrigin, authErrorResponse, getWalletSession } from "../auth/server";
 import { WalletAuthError } from "../auth/session";
-import { getProtocolDb, ProtocolStorageUnavailable } from "../protocol/db";
+import { getWorkspaceWalletStore } from "../auth/workspace-store";
+import { ProtocolStorageUnavailable } from "../protocol/db";
 import { EngineError } from "./store";
 
 export async function withEngineWallet(
@@ -18,19 +19,7 @@ export async function withEngineWallet(
     const session = await getWalletSession();
     if (!session) throw new EngineError("Authenticate your wallet to access the Engine.", 401);
     if (request.method !== "GET") {
-      const db = getProtocolDb(),
-        bucket = Math.floor(Date.now() / 60000);
-      db.exec(
-        "CREATE TABLE IF NOT EXISTS engine_rate(owner TEXT PRIMARY KEY, window INTEGER NOT NULL, calls INTEGER NOT NULL)",
-      );
-      const changed = db
-        .prepare(
-          `INSERT INTO engine_rate VALUES(?,?,1) ON CONFLICT(owner) DO UPDATE SET
-        window=excluded.window,calls=CASE WHEN window=excluded.window THEN calls+1 ELSE 1 END
-        WHERE window<>excluded.window OR calls<30`,
-        )
-        .run(session.address.toLowerCase(), bucket);
-      if (!changed.changes) throw new EngineError("Too many Engine requests. Try again in one minute.", 429);
+      await getWorkspaceWalletStore().limit("engine:write:" + session.address.toLowerCase(), 30);
     }
     return Response.json(await action(session.address), {
       headers: { "Cache-Control": "private, no-store" },

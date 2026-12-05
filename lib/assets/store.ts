@@ -74,6 +74,52 @@ export function readCipher(ref: Hex) {
   return row.body;
 }
 
+export function insertPrepared(row: AssetRow, body: string) {
+  const db = assetDb();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const existing = byNonce(row.deployment, row.chain, row.owner, row.nonce);
+    if (!existing) {
+      recordCipher(row.amount_ref, body);
+      db.prepare(`INSERT INTO asset_operations
+        (id,deployment,chain,kind,owner,recipient,nonce,binding,amount_ref,public_units,input_tag,status,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(row.id, row.deployment, row.chain, row.kind, row.owner,
+          row.recipient, row.nonce, row.binding, row.amount_ref, row.public_units, row.input_tag, row.status,
+          row.created_at, row.updated_at);
+    }
+    db.exec("COMMIT");
+    return existing ?? row;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+const checkpointColumns = ["status", "source_tx", "submitted_tx", "settlement_tx", "destination_tx", "updated_at", "error"] as const;
+export type AssetCheckpoint = Partial<Pick<AssetRow, typeof checkpointColumns[number]>>;
+export type CheckpointGuard = Partial<Pick<AssetRow, "source_tx" | "submitted_tx" | "destination_tx">> & {
+  status?: AssetStatus | AssetStatus[];
+};
+
+export function update(id: Hex, values: AssetCheckpoint, guard: CheckpointGuard = {}) {
+  const columns = checkpointColumns.filter(column => values[column] !== undefined);
+  const args = columns.map(column => values[column] ?? null);
+  const conditions = ["id=?"];
+  args.push(id);
+  for (const column of ["source_tx", "submitted_tx", "destination_tx"] as const) {
+    if (guard[column] === undefined) continue;
+    conditions.push(column + " IS ?");
+    args.push(guard[column] ?? null);
+  }
+  if (guard.status) {
+    const states = Array.isArray(guard.status) ? guard.status : [guard.status];
+    conditions.push("status IN (" + states.map(() => "?").join(",") + ")");
+    args.push(...states);
+  }
+  assetDb().prepare("UPDATE asset_operations SET " + columns.map(column => column + "=?").join(",") +
+    " WHERE " + conditions.join(" AND ")).run(...args);
+}
+
 type AuditEntry = {
   event: "balance_read" | "amount_read" | "grant" | "revoke";
   deployment: Hex;

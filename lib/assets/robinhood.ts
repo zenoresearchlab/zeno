@@ -38,8 +38,12 @@ export function robinhoodNetwork(chain: RobinhoodChain) {
     testnet: chain === 46630,
   });
 }
+function robinhoodRpcUrl(chain: RobinhoodChain) {
+  const override = chain === 4663 ? process.env.ZENO_ROBINHOOD_MAINNET_RPC_URL : process.env.ZENO_ROBINHOOD_TESTNET_RPC_URL;
+  return override || process.env.ZENO_ROBINHOOD_RPC_URL || robinhoodNetwork(chain).rpcUrls.default.http[0];
+}
 export function robinhoodClient(chain: RobinhoodChain) {
-  const endpoint = process.env.ZENO_ROBINHOOD_RPC_URL || robinhoodNetwork(chain).rpcUrls.default.http[0];
+  const endpoint = robinhoodRpcUrl(chain);
   const url = new URL(endpoint);
   if (
     url.protocol !== "https:" &&
@@ -192,16 +196,23 @@ export async function verifyRobinhoodManifest(
 // provider revalidates immediately. Nothing private is returned to the browser.
 let verified: { identity: string; expires: number; result: Promise<RobinhoodManifest> } | undefined;
 export async function currentRobinhoodManifest(chain: RobinhoodChain) {
-  const path = robinhoodManifestPath(chain);
-  let raw: string;
-  try {
-    raw = await readFile(/* turbopackIgnore: true */ path, "utf8");
-  } catch {
-    throw new Error("No Robinhood asset deployment manifest is installed for this network.");
+  let raw = process.env.ZENO_ROBINHOOD_ASSET_MANIFEST_JSON;
+  if (raw === undefined) {
+    const path = robinhoodManifestPath(chain);
+    try {
+      raw = await readFile(/* turbopackIgnore: true */ path, "utf8");
+    } catch {
+      throw new Error("No Robinhood asset deployment manifest is installed for this network.");
+    }
+  } else if (process.env.ZENO_ROBINHOOD_ASSET_MANIFEST) {
+    throw new Error("Select one Robinhood asset manifest source.");
   }
-  const identity = JSON.stringify([chain, raw, process.env.ZENO_ROBINHOOD_RPC_URL ?? ""]);
+  const identity = JSON.stringify([chain, raw, robinhoodRpcUrl(chain)]);
   if (verified?.identity === identity && Date.now() < verified.expires) return verified.result;
-  const result = verifyRobinhoodManifest(JSON.parse(raw), chain);
+  let manifest: unknown;
+  try { manifest = JSON.parse(raw); }
+  catch { throw new Error("The Robinhood asset manifest must contain valid JSON."); }
+  const result = verifyRobinhoodManifest(manifest, chain);
   verified = { identity, expires: Date.now() + 15000, result };
   try {
     return await result;

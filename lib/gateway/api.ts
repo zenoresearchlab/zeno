@@ -26,8 +26,8 @@ export async function withWallet(request: Request, handler: (session: Session) =
     return Response.json({ error }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
 }
-export async function readSmallJson(request: Request) {
-  if (!request.headers.get("content-type")?.startsWith("application/json"))
+export async function readSmallJson(request: Request | Response, maxBytes = 8192) {
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json")
     throw new Error("JSON body required.");
   const reader = request.body?.getReader();
   if (!reader) throw new Error("Missing request.");
@@ -38,7 +38,7 @@ export async function readSmallJson(request: Request) {
     const { done, value: part } = await reader.read();
     if (done) break;
     length += part.byteLength;
-    if (length > 8192) {
+    if (length > maxBytes) {
       await reader.cancel();
       throw new Error("Request exceeds the metadata size limit.");
     }

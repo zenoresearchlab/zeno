@@ -69,11 +69,11 @@ export const cryptoArticles: Article[] = [
         title: "Encryption contexts and ownership",
         body: <DocTable headers={["Question", "Individual computation", "Shared asset ledger"]} rows={[
           ["Who creates the key?", "The originating tab generates a fresh BFV pair and a key identifier.", "The KMS provisions a BFV secret, a separate RSA ingress pair and an HMAC secret. Its context identifier fingerprints the RSA public key."],
-          ["Where is it held?", "The BFV secret remains in tab memory. The server stores ciphertexts and metadata.", "The host stores the secrets in a permission-restricted file. The paired local endpoints share one context. Public profiles use independent directories by default."],
+          ["Where is it held?", "The BFV secret remains in tab memory. The server stores ciphertexts and metadata.", "On hosted Robinhood Testnet, Redis stores an encrypted copy of the asset keys. A Vercel server secret unlocks it. A disk-backed installation keeps its keys in an owner-only file."],
           ["What does the evaluator receive?", "Public parameters and serialized ciphertexts. The exposed operations require no rotation or relinearization keys.", "The key-free evaluator receives the public BFV profile and encrypted operands. The worker authenticates inputs and recomputes the expected candidate."],
           ["Who can decrypt?", "The active tab holding the matching secret. The authenticated API restricts access to stored result bytes.", "The KMS opens admitted units, candidate balances, validation lanes and authorized disclosures. An administrator with access to its host can obtain the secrets."],
-          ["How long does it last?", "The account-bound key is discarded when the tab reloads or closes, or the wallet is cleared. History can survive loss of decryption access.", "The ledger requires its original key file across restarts. Independent wallets cannot contribute unrelated keys to a shared balance update."],
-          ["What recovery exists?", "The application has no export, client backup or later recovery of a lost tab key.", "Restore a consistent snapshot of keys, SQLite, deployment manifests and chain states. An automated rotation, key migration or encrypted backup service is unavailable."],
+          ["How long does it last?", "The account-bound key is discarded when the tab reloads or closes, or the wallet is cleared. History can survive loss of decryption access.", "The same asset keys must survive restarts and redeployments for the lifetime of the confidential balances."],
+          ["What recovery exists?", "The application has no export, client backup or later recovery of a lost tab key.", "The hosted trial needs a consistent copy of its Redis ledger and encrypted keys, the original wrapping secret, namespace and verified manifest. Disk-backed deployments need the matching key file, SQLite ledger and chain checkpoint."],
         ]} />,
       },
       {
@@ -90,8 +90,9 @@ export const cryptoArticles: Article[] = [
         id: "authorization-and-recovery",
         title: "Access, compromise and recovery",
         body: <>
-          <p>The key worker uses private IPC and checks the signed session against SQLite. A wallet may reveal its own balance on its session network. Senders may reveal their transfer amount, and recipients gain access after settlement. An originating wallet may give a third party a time-limited grant for one completed Send or Bridge. The release path records the reader and resource reference and rechecks a delegated grant before returning the value. Recipients retain any plaintext already received.</p>
-          <p>The worker uses an owner-only directory and file, typically modes <code>0700</code> and <code>0600</code>. The web process and worker run as the same operating-system user. A host compromise can expose the persistent keys, ciphertexts and policy database. Losing the key file or ciphertext preimages can block further settlement even when commitments survive onchain. Recovery requires matched backups, including SQLite’s committed journal state and the original chain checkpoint.</p>
+          <p>The key service checks the wallet session before opening a balance or transfer amount. A wallet may reveal its own balance on its session network. Senders may reveal their transfer amount, and recipients gain access after settlement. A sender can grant another wallet time-limited access to one completed Send or Bridge. The service rechecks delegated access and records the disclosure before returning the value. Recipients retain any plaintext already received.</p>
+          <p>On hosted Robinhood Testnet, the policy runs inside a Vercel function. Redis holds the keys encrypted with AES-256-GCM, and Vercel holds the wrapping secret. The function opens the keys in memory and can see amounts during admission, balance updates and disclosure. The settlement operator signs commitments with its own wallet.</p>
+          <p>A disk-backed installation runs a policy worker over private IPC. The web process and worker share an operating-system user. In either setup, losing the original keys or encrypted records can block settlement even when the onchain commitments survive.</p>
         </>,
       },
       {

@@ -52,10 +52,10 @@ export default function Home() {
                   <AnimatedWords text="Reveal only what's" effect="lift" onLoad />{" "}
                   <em><HeroWord>necessary.</HeroWord></em>
                 </h1>
-                <p className={styles.lede}>ZENO brings encrypted computation and selective disclosure to financial applications. In ZENO Assets, wallets can send balances backed by mock USDC without publishing the transfer amount.</p>
+                <p className={styles.lede}>Sign in with your wallet to calculate on encrypted numbers in ZENO Console. Only your browser tab can open the answer. For confidential mock USDC transfers, check the Robinhood Testnet installation in ZENO Assets.</p>
                 <div className={styles.actions}>
-                  <a className={`${styles.button} ${styles.primary}`} href="#protocol">Explore Protocol</a>
-                  <Link className={`${styles.button} ${styles.outline}`} href="/docs">Documentation</Link>
+                  <Link className={`${styles.button} ${styles.primary}`} href="/dashboard/engine">Try encrypted computation</Link>
+                  <Link className={`${styles.button} ${styles.outline}`} href="/app">Open ZENO Assets</Link>
                 </div>
                 <HeroContractAddress />
                 <p className={styles.support}>The first public ecosystem for ZENO Assets is <span className={styles.chainName}>Robinhood Chain.</span></p>
@@ -129,7 +129,7 @@ export default function Home() {
 
             <section className={styles.section} id="foundations" aria-labelledby="foundations-title">
               <SectionHeading id="foundations-title" label="Built on cryptography" title="Confidentiality through computation.">
-                <p>When you encrypt inputs in the Engine, your browser tab creates a key. That same tab can open the result. Reloading it clears the key, even though the calculation stays in your wallet’s history.</p>
+                <p>When you encrypt inputs in the Engine, your browser tab creates a key. Open the result in that tab before reloading. The hosted Console keeps the inputs and result for up to 24 hours.</p>
                 <Link className={styles.textLink} href="/docs/status">See implementation status</Link>
               </SectionHeading>
               <dl className={styles.primitives}>
@@ -169,9 +169,9 @@ export default function Home() {
               <div className={styles.featureCopy}>
                 <Eyebrow>Network support</Eyebrow>
                 <h2 id="ecosystem-title"><AnimatedWords text="ZENO Assets on Robinhood Chain." effect="lift" /></h2>
-                <p className={styles.bodyCopy}>Robinhood Testnet and Mainnet each support a separate single-chain mock USDC trial with a verified vault and an active settlement operator. Mainnet access is restricted, and transactions use real ETH for gas.</p>
-                <p className={styles.bodyCopy}>The asset bridge runs between the two local development chains. A separate vault for native USDG is in development for Robinhood Mainnet. Real USDG deposits are not yet available.</p>
-                <Link className={styles.textLink} href="/docs/deployments#operations">View supported deployments</Link>
+                <p className={styles.bodyCopy}>Choose Robinhood Testnet in the public App to check the mock USDC trial. Shield, Send and Unshield require a verified vault and an active operator on chain 46630. The operator’s key service can read amounts.</p>
+                <p className={styles.bodyCopy}>The bridge connects the two local development chains. The separate native USDG workspace on Robinhood Mainnet enables deposits after it verifies a released vault and its proof verifier.</p>
+                <Link className={styles.textLink} href="/docs/status">Check deployment status</Link>
               </div>
               <NetworkTopology />
             </section>

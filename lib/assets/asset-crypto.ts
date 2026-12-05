@@ -2,6 +2,7 @@ import { fork, type ChildProcess } from "node:child_process";
 import { resolve } from "node:path";
 import type { Hex } from "viem";
 import { createBfvContext } from "../engine/bfv";
+import { isHostedOnVercel } from "../protocol/paths";
 import type { AssetPublicContext } from "./asset-client-crypto";
 import { readAssetBody, type AssetDirection, type AssetKmsCommand } from "./asset-envelope";
 import { evaluateAssetDelta } from "./asset-evaluator";
@@ -13,6 +14,9 @@ let nextId = 0;
 const waiting = new Map<number, { resolve: (data: unknown) => void; reject: (error: Error) => void }>();
 
 function kms<T>(command: AssetKmsCommand): Promise<T> {
+  if (isHostedOnVercel()) {
+    return import("./hosted-key-service").then(({ dispatchHostedKeyCommand }) => dispatchHostedKeyCommand<T>(command));
+  }
   if (!worker) {
     // The wallet server only launches a local, pipe-connected policy service.
     // No listening port, master key, or generic decrypt command is exposed.
@@ -108,6 +112,9 @@ export async function applyAssetDelta(
 
 export function revealAssetBalance(token: string, owner: string, chain: number, balance: string | null) {
   return kms<string>({ action: "balance", token, owner, chain, balance });
+}
+export function checkAssetExit(token: string, owner: string, chain: number, balance: string | null, units: bigint) {
+  return kms<"insufficient" | "full" | "partial">({ action: "checkExit", token, owner, chain, balance, units: units.toString() });
 }
 export function revealAssetAmount(
   token: string,

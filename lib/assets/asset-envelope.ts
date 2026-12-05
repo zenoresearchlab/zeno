@@ -46,6 +46,7 @@ export type AssetKmsCommand =
       candidate: string;
     }
   | { action: "balance"; token: string; owner: string; chain: number; balance: string | null }
+  | { action: "checkExit"; token: string; owner: string; chain: number; balance: string | null; units: string }
   | {
       action: "amount";
       token: string;

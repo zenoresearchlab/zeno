@@ -80,7 +80,7 @@ function EngineWorkspace({ address, executionId }: { address: string; executionI
 
   async function run(event: FormEvent) {
     event.preventDefault();
-    if (busy || overview?.historyError) return;
+    if (busy || overview?.engineAvailable === false) return;
     setError("");
     setResult(null);
     setCurrent(null);
@@ -182,9 +182,12 @@ function EngineWorkspace({ address, executionId }: { address: string; executionI
                 65,025 within the BFV plaintext modulus of 1,032,193.
               </p>
             </div>
-            <button className="pc-button pc-primary" disabled={!!busy || !!overview?.historyError} type="submit">
+            <button className="pc-button pc-primary" disabled={!!busy || overview?.engineAvailable === false} type="submit">
               Execute Encrypted Computation
             </button>
+            {overview?.engineAvailable === false && (
+              <p role="status">{overview.historyError || "The encrypted evaluator is unavailable. "} <a href="/docs/status">Check service status</a></p>
+            )}
             <p className="pc-muted">
               The decryption key stays in this tab’s memory. Reloading or disconnecting clears it. You can
               still inspect execution metadata afterwards.

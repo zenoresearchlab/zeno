@@ -25,6 +25,7 @@ import {
 import {
   admitAssetAmount,
   applyAssetDelta,
+  checkAssetExit,
   assetCipherRef,
   getAssetPublicContext,
   publicAssetAmount,
@@ -56,19 +57,13 @@ import {
   type AssetSnapshot,
   type PreparedAsset,
 } from "./types";
-import {
-  assetDb,
-  auditBalanceRead,
-  byId,
-  byNonce,
-  history,
-  operatorQueue,
-  publicOperation,
-  readCipher,
-  recordCipher,
-  recordTransferAccess,
-  type AssetRow,
-} from "./store";
+import * as sqlite from "./store";
+import { publicOperation, type AssetRow } from "./store";
+import { hostedAssetLedger } from "./redis-ledger";
+
+function ledger() {
+  return hostedAssetLedger() ?? sqlite;
+}
 
 export type AssetSession = { address: Address; chainId: number };
 type Input = Record<string, unknown>;
@@ -109,8 +104,8 @@ function hash(value: unknown): Hex {
     throw new Error("Invalid request reference.");
   return value.toLowerCase() as Hex;
 }
-function selectRow(route: AssetRoute, id: unknown) {
-  const row = byId(hash(id));
+async function selectRow(route: AssetRoute, id: unknown) {
+  const row = await ledger().byId(hash(id));
   if (!row || row.deployment !== deploymentId(route)) throw new Error("Asset request unavailable.");
   return row;
 }
@@ -189,10 +184,20 @@ export async function assetSnapshot(session: AssetSession, includeBalanceRef = f
     token: route.assets.token,
     canonical: route.assets.canonical,
     satellite: selected === null ? route.assets.satellite : null,
-    operations: history(deployment, wallet),
     operatorWallet: walletSettlement(route) ? route.operator : null,
   });
-  if (isWalletOperator(route, session)) base.operatorRequests = operatorQueue(deployment, wallet);
+  const records = ledger();
+  if (isWalletOperator(route, session)) {
+    const hosted = hostedAssetLedger();
+    if (hosted) {
+      // A participant may close the tab after broadcasting. On Testnet the operator
+      // also reconciles a rotating, bounded batch before viewing the signing queue.
+      const candidates = await hosted.pending(deployment, 3);
+      await Promise.allSettled(candidates.map(row => advanceAsset(route, row)));
+    }
+    base.operatorRequests = await records.operatorQueue(deployment, wallet);
+  }
+  base.operations = await records.history(deployment, wallet);
   try {
     base.custody = await readCustodyAccounting(route);
   } catch {
@@ -258,7 +263,7 @@ async function quote(route: AssetRoute, row: AssetRow): Promise<PreparedAsset> {
   };
 }
 
-export async function prepareAsset(session: AssetSession, input: Input) {
+export async function prepareAsset(session: AssetSession, input: Input, sessionToken?: string) {
   const chain = chainOf(session),
     owner = lower(session.address);
   const kind = input.kind as AssetKind;
@@ -293,10 +298,33 @@ export async function prepareAsset(session: AssetSession, input: Input) {
     throw new Error("Settlement signer or fee budget unavailable.");
   const binding = assetBinding(deployment, chain, kind, owner, recipient, nonce);
   const tag = keccak256(stringToHex(custody ? publicUnits : (input.sealed as string)));
-  let row = byNonce(deployment, chain, owner, nonce);
+  const records = ledger();
+  let row = await records.byNonce(deployment, chain, owner, nonce);
   if (!row) {
     checkAssetAdmission(readAssetAdmissionPolicy(), kind, chain === route.sourceChain,
       recipient === owner, BigInt(publicUnits));
+    const hosted = hostedAssetLedger();
+    if (hosted && kind !== "unshield") {
+      const client = assetClient(chain);
+      const [gas, hasFunds] = await Promise.all([
+        client.getBalance({ address: owner }),
+        kind === "shield"
+          ? client.readContract({ address: route.assets.token, abi: tokenAbi, functionName: "balanceOf", args: [owner] })
+            .then(units => units >= BigInt(publicUnits))
+          : readBalanceRef(route, chain, owner, true).then(ref => ref !== zeroHash),
+      ]);
+      if (gas === BigInt(0)) throw new Error("Fund your Testnet wallet with test ETH before preparing a request.");
+      if (!hasFunds) throw new Error(kind === "shield" ? "Insufficient public mock USDC." : "A funded confidential balance is required.");
+      if (kind === "shield") checkShieldCapacity(await readCustodyAccounting(route), BigInt(publicUnits));
+    }
+    let fullExit = false;
+    if (kind === "unshield" && hosted) {
+      if (!sessionToken) throw new Error("Wallet authentication required.");
+      const { body } = await previous(route, chain, owner, true);
+      const exit = await checkAssetExit(sessionToken, owner, chain, body, BigInt(publicUnits));
+      if (exit === "insufficient") throw new Error("Insufficient confidential balance.");
+      fullExit = exit === "full";
+    }
     const amount = custody
       ? await publicAssetAmount(BigInt(publicUnits), binding)
       : await admitAssetAmount(binding, input.sealed as string);
@@ -311,21 +339,12 @@ export async function prepareAsset(session: AssetSession, input: Input) {
       ref,
       BigInt(publicUnits),
     );
-    const db = assetDb(),
-      now = new Date().toISOString();
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      recordCipher(ref, amount);
-      db.prepare(
-        `INSERT INTO asset_operations(id,deployment,chain,kind,owner,recipient,nonce,binding,amount_ref,public_units,input_tag,status,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,'awaiting wallet',?,?) ON CONFLICT(deployment,chain,owner,nonce) DO NOTHING`,
-      ).run(id, deployment, chain, kind, owner, recipient, nonce, binding, ref, publicUnits, tag, now, now);
-      db.exec("COMMIT");
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
-    row = byNonce(deployment, chain, owner, nonce)!;
+    const now = new Date().toISOString();
+    row = await records.insertPrepared({
+      id, deployment, chain, kind, owner, recipient, nonce, binding, amount_ref: ref, public_units: publicUnits,
+      input_tag: tag, status: "awaiting wallet", created_at: now, updated_at: now,
+      source_tx: null, submitted_tx: null, settlement_tx: null, destination_tx: null, error: null,
+    }, amount, fullExit);
   }
   if (row.binding !== binding || row.input_tag !== tag)
     throw new Error("This wallet nonce already belongs to a different request.");
@@ -344,7 +363,7 @@ function readBalanceRef(route: AssetRoute, chain: AssetChain, owner: Address, fo
 async function previous(route: AssetRoute, chain: AssetChain, owner: Address, forDisclosure = false) {
   const ref = await readBalanceRef(route, chain, owner, forDisclosure);
   if (ref === zeroHash) return { ref, body: null };
-  const body = readCipher(ref);
+  const body = await ledger().readCipher(ref);
   if (assetCipherRef(body) !== ref) throw new Error("Balance commitment mismatch.");
   return { ref, body };
 }
@@ -354,41 +373,45 @@ async function transition(
   owner: Address,
   amount: string,
   direction: "credit" | "debit",
+  requestId: Hex,
 ) {
   const state = await previous(route, chain, owner);
   const body = await applyAssetDelta(owner, chain, state.body, amount, direction);
   const next = assetCipherRef(body);
   // Persist the authenticated preimage before submitting its commitment. A worker
   // can recover from chain logs even if it exits immediately after mining.
-  recordCipher(next, body);
+  const hosted = hostedAssetLedger();
+  if (hosted) return [state.ref, await hosted.recordCipher(next, body, requestId, owner, state.ref)] as const;
+  sqlite.recordCipher(next, body);
   return [state.ref, next] as const;
 }
-function amountOf(row: AssetRow) {
-  const body = readCipher(row.amount_ref);
+async function amountOf(row: AssetRow) {
+  const body = await ledger().readCipher(row.amount_ref);
   if (assetCipherRef(body) !== row.amount_ref) throw new Error("Amount commitment mismatch.");
   return body;
 }
 
 async function settlementArgs(route: AssetRoute, row: AssetRow) {
   const chain = row.chain,
-    amount = amountOf(row);
+    amount = await amountOf(row);
   const sender = await transition(
     route,
     chain,
     row.owner,
     amount,
     row.kind === "shield" ? "credit" : "debit",
+    row.id,
   );
   const receiver =
     row.kind === "send"
-      ? await transition(route, chain, row.recipient, amount, "credit")
+      ? await transition(route, chain, row.recipient, amount, "credit", row.id)
       : ([zeroHash, zeroHash] as const);
   return [row.id, sender[0], sender[1], receiver[0], receiver[1]] as const;
 }
 async function destinationSettlement(route: AssetRoute, row: AssetRow) {
   const dest = peer(row.chain);
   await readCustodyAccounting(route);
-  const [prev, next] = await transition(route, dest, row.recipient, amountOf(row), "credit");
+  const [prev, next] = await transition(route, dest, row.recipient, await amountOf(row), "credit", row.id);
   return assetOperator(dest, route).writeContract({
     chain: null,
     address: assetEndpoint(route, dest),
@@ -410,24 +433,16 @@ async function resolveSubmission(route: AssetRoute, row: AssetRow, submitted: He
       tx.value !== BigInt(0)
     )
       throw new Error("Wallet transaction does not match this asset request.");
-    assetDb().prepare("UPDATE asset_operations SET submitted_tx=? WHERE id=?").run(submitted, row.id);
+    await ledger().update(row.id, { submitted_tx: submitted }, { source_tx: null });
     const receipt = await client.getTransactionReceipt({ hash: submitted });
     if (receipt.status === "reverted") {
-      assetDb()
-        .prepare("UPDATE asset_operations SET error=?,submitted_tx=NULL WHERE id=? AND source_tx IS NULL")
-        .run("Wallet transaction reverted. Review a fresh quote to retry.", row.id);
+      await ledger().update(row.id, { error: "Wallet transaction reverted. Review a fresh quote to retry.", submitted_tx: null }, { source_tx: null, submitted_tx: submitted });
     }
   } catch (error) {
     if (error instanceof TransactionNotFoundError && row.submitted_tx === submitted) {
-      assetDb()
-        .prepare(
-          "UPDATE asset_operations SET submitted_tx=NULL,error=? WHERE id=? AND submitted_tx=? AND source_tx IS NULL",
-        )
-        .run(
-          "The node no longer sees this wallet transaction. Check your wallet before retrying.",
-          row.id,
-          submitted,
-        );
+      await ledger().update(row.id, {
+        submitted_tx: null, error: "The node no longer sees this wallet transaction. Check your wallet before retrying.",
+      }, { submitted_tx: submitted, source_tx: null });
     }
     if (!(error instanceof TransactionNotFoundError) && !(error instanceof TransactionReceiptNotFoundError))
       throw error;
@@ -439,11 +454,11 @@ async function resolveSubmission(route: AssetRoute, row: AssetRow, submitted: He
 export async function resumeAsset(session: AssetSession, id: unknown, submitted?: unknown) {
   if (selectedPublicAssetChain() !== null) chainOf(session);
   const route = await verifiedAssetRoute(),
-    row = selectRow(route, id);
+    row = await selectRow(route, id);
   if (![row.owner, row.recipient].includes(lower(session.address)) && !isWalletOperator(route, session))
     throw new Error("Asset request unavailable.");
   await advanceAsset(route, row, submitted);
-  let current = byId(row.id)!;
+  let current = (await ledger().byId(row.id))!;
   if (!current.source_tx && ![row.owner, row.recipient].includes(lower(session.address)))
     throw new Error("Asset request unavailable.");
   if (
@@ -452,12 +467,8 @@ export async function resumeAsset(session: AssetSession, id: unknown, submitted?
     walletSettlement(route) &&
     row.owner === lower(session.address)
   ) {
-    assetDb()
-      .prepare(
-        "UPDATE asset_operations SET status='pending',error=NULL,updated_at=? WHERE id=? AND status='failed'",
-      )
-      .run(new Date().toISOString(), row.id);
-    current = byId(row.id)!;
+    await ledger().update(row.id, { status: "pending", error: null, updated_at: new Date().toISOString() }, { status: "failed" });
+    current = (await ledger().byId(row.id))!;
   }
   return publicOperation(current, session.address);
 }
@@ -488,7 +499,7 @@ async function confirmedRequest(route: AssetRoute, row: AssetRow) {
 }
 
 async function advanceAsset(route: AssetRoute, row: AssetRow, submitted?: unknown) {
-  const db = assetDb(),
+  const records = ledger(),
     chain = row.chain,
     timestamp = () => new Date().toISOString();
   const request = await confirmedRequest(route, row);
@@ -499,15 +510,11 @@ async function advanceAsset(route: AssetRoute, row: AssetRow, submitted?: unknow
   }
   const { source, status } = request;
   if (submitted && hash(submitted) !== source) throw new Error("Incorrect source transaction.");
-  db.prepare(
-    "UPDATE asset_operations SET source_tx=?,status='pending',error=NULL,updated_at=? WHERE id=? AND status='awaiting wallet'",
-  ).run(source, timestamp(), row.id);
+  await records.update(row.id, { source_tx: source, status: "pending", error: null, updated_at: timestamp() }, { status: "awaiting wallet" });
   if (status === 3) {
     const cancellation = await assetEventTx(route, chain, row.id, "Cancelled");
     if (!cancellation) return;
-    db.prepare(
-      "UPDATE asset_operations SET status='cancelled',settlement_tx=?,error=NULL,updated_at=? WHERE id=?",
-    ).run(cancellation, timestamp(), row.id);
+    await records.update(row.id, { status: "cancelled", settlement_tx: cancellation, error: null, updated_at: timestamp() });
     return;
   }
   let settlement = await assetEventTx(route, chain, row.id, "Settled");
@@ -529,20 +536,13 @@ async function advanceAsset(route: AssetRoute, row: AssetRow, submitted?: unknow
       // Only policy rejection of the caller's own confirmed debit is reported as
       // failed. A concurrent CAS loss, a pending receipt or an offline relay can retry.
       if (!dest && error instanceof Error && error.message === "Insufficient confidential balance.") {
-        db.prepare(
-          "UPDATE asset_operations SET status='failed',error=?,updated_at=? WHERE id=? AND status IN ('pending','failed')",
-        ).run(
-          "Insufficient confidential balance. Cancel the pending request or fund it and retry.",
-          timestamp(),
-          row.id,
-        );
+        await records.update(row.id, { status: "failed", error: "Insufficient confidential balance. Cancel the pending request or fund it and retry.",
+          updated_at: timestamp() }, { status: ["pending", "failed"] });
       } else {
         const message = dest
           ? "Funds remain in transit. Retry delivery when the destination and key service are available."
           : "Settlement paused. Check the network, operator gas budget and key service, then retry or cancel.";
-        db.prepare(
-          "UPDATE asset_operations SET error=?,updated_at=? WHERE id=? AND status IN ('pending','in transit')",
-        ).run(message, timestamp(), row.id);
+        await records.update(row.id, { error: message, updated_at: timestamp() }, { status: ["pending", "in transit"] });
       }
     }
     return assetEventTx(route, network, row.id, dest ? "BridgeReceived" : "Settled");
@@ -553,22 +553,18 @@ async function advanceAsset(route: AssetRoute, row: AssetRow, submitted?: unknow
     settlement = await step(false);
     if (!settlement) return;
     // Deliberately checkpoint the source debit before attempting remote delivery.
-    db.prepare(
-      "UPDATE asset_operations SET status=?,settlement_tx=?,error=NULL,updated_at=? WHERE id=? AND destination_tx IS NULL",
-    ).run(row.kind === "bridge" ? "in transit" : "completed", settlement, timestamp(), row.id);
+    await records.update(row.id, { status: row.kind === "bridge" ? "in transit" : "completed",
+      settlement_tx: settlement, error: null, updated_at: timestamp() }, { destination_tx: null });
     return;
   }
   if (row.kind === "bridge") {
-    db.prepare(
-      "UPDATE asset_operations SET status='in transit',settlement_tx=?,error=NULL,updated_at=? WHERE id=? AND destination_tx IS NULL",
-    ).run(settlement, timestamp(), row.id);
+    await records.update(row.id, { status: "in transit", settlement_tx: settlement, error: null, updated_at: timestamp() }, { destination_tx: null });
     const destTx = (await assetEventTx(route, peer(chain), row.id, "BridgeReceived")) || (await step(true));
     if (!destTx) return;
-    db.prepare("UPDATE asset_operations SET destination_tx=? WHERE id=?").run(destTx, row.id);
+    await records.update(row.id, { destination_tx: destTx });
   }
-  db.prepare(
-    "UPDATE asset_operations SET status='completed',settlement_tx=?,error=NULL,updated_at=? WHERE id=? AND status<>'completed'",
-  ).run(settlement, timestamp(), row.id);
+  await records.update(row.id, { status: "completed", settlement_tx: settlement, error: null, updated_at: timestamp() },
+    { status: ["awaiting wallet", "pending", "in transit", "failed"] });
 }
 
 // The local relay only reconciles requests that have a verified wallet event
@@ -578,7 +574,7 @@ export async function relayAssetBatch(cursor = { after: 0, through: 0 }, limit =
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Invalid relay batch size.");
   const route = await verifiedAssetRoute(),
     deploy = deploymentId(route),
-    db = assetDb();
+    db = sqlite.assetDb();
   const through =
     cursor.through ||
     Number(
@@ -595,7 +591,7 @@ export async function relayAssetBatch(cursor = { after: 0, through: 0 }, limit =
   for (const row of rows) {
     try {
       await advanceAsset(route, row);
-      if (row.status !== byId(row.id)?.status) advanced++;
+      if (row.status !== sqlite.byId(row.id)?.status) advanced++;
     } catch {
       /* Leave the durable request for a later pass after a node recovers. */
     }
@@ -612,14 +608,14 @@ export async function relayAssetBatch(cursor = { after: 0, through: 0 }, limit =
 
 export async function assetAction(session: AssetSession, token: string, input: Input) {
   if (selectedPublicAssetChain() !== null) chainOf(session);
-  if (input.action === "prepare") return prepareAsset(session, input);
+  if (input.action === "prepare") return prepareAsset(session, input, token);
   if (input.action === "resume") return resumeAsset(session, input.id, input.submittedTx);
   const route = await verifiedAssetRoute(),
     wallet = lower(session.address);
   if (input.action === "operatorQuote") {
     if (!isWalletOperator(route, session))
       throw new Error("Connect the settlement operator wallet on this network.");
-    const row = selectRow(route, input.id);
+    const row = await selectRow(route, input.id);
     const request = await confirmedRequest(route, row);
     if (
       request?.status !== 1 ||
@@ -632,39 +628,32 @@ export async function assetAction(session: AssetSession, token: string, input: I
       return { quote, operation: publicOperation(row, wallet) };
     } catch (error) {
       if (error instanceof Error && error.message === "Insufficient confidential balance.") {
-        assetDb()
-          .prepare(
-            "UPDATE asset_operations SET status='failed',error=?,updated_at=? WHERE id=? AND status='pending'",
-          )
-          .run(
-            "Insufficient confidential balance. Cancel the pending request or fund it and retry.",
-            new Date().toISOString(),
-            row.id,
-          );
+        await ledger().update(row.id, { status: "failed", error: "Insufficient confidential balance. Cancel the pending request or fund it and retry.",
+          updated_at: new Date().toISOString() }, { status: "pending" });
         if (wallet !== row.owner) throw new Error("The confidential transfer could not settle.");
       }
       throw error;
     }
   }
   if (input.action === "details") {
-    const row = selectRow(route, input.id);
+    const row = await selectRow(route, input.id);
     if (row.status !== "completed" && row.owner !== wallet)
       throw new Error("Confirmed transfer information is required.");
     if (row.kind === "shield" || row.kind === "unshield") {
       if (row.owner !== wallet) throw new Error("Asset request unavailable.");
       return { units: row.public_units };
     }
-    const units = await revealAssetAmount(token, row.owner, row.chain, amountOf(row), row.binding, row.id);
-    recordTransferAccess(row, wallet, session.chainId, { event: "amount_read" });
+    const units = await revealAssetAmount(token, row.owner, row.chain, await amountOf(row), row.binding, row.id);
+    await ledger().recordTransferAccess(row, wallet, session.chainId, { event: "amount_read" });
     return { units };
   }
   if (input.action === "grant" || input.action === "revoke") {
-    const row = selectRow(route, input.id),
+    const row = await selectRow(route, input.id),
       reader = address(input.reader);
     if (row.owner !== wallet || row.status !== "completed" || (row.kind !== "send" && row.kind !== "bridge"))
       throw new Error("Only the originating wallet may grant disclosure for a completed Send or Bridge.");
     if (input.action === "revoke")
-      recordTransferAccess(row, wallet, session.chainId, { event: "revoke", reader });
+      await ledger().recordTransferAccess(row, wallet, session.chainId, { event: "revoke", reader });
     else {
       const expires = Number(input.expiresAt),
         now = Date.now();
@@ -675,7 +664,7 @@ export async function assetAction(session: AssetSession, token: string, input: I
         expires > now + 30 * 86400000
       )
         throw new Error("Choose a transfer amount grant expiring within 30 days.");
-      recordTransferAccess(row, wallet, session.chainId, { event: "grant", reader, expiresAt: expires });
+      await ledger().recordTransferAccess(row, wallet, session.chainId, { event: "grant", reader, expiresAt: expires });
     }
     return { ok: true };
   }
@@ -684,7 +673,7 @@ export async function assetAction(session: AssetSession, token: string, input: I
   if (input.action === "reveal") {
     const state = await previous(route, chain, wallet, true);
     const units = await revealAssetBalance(token, wallet, chain, state.body);
-    auditBalanceRead(deploymentId(route), chain, wallet, state.ref);
+    await ledger().auditBalanceRead(deploymentId(route), chain, wallet, state.ref);
     return { units, balanceRef: state.ref, deployment: deploymentId(route) };
   }
   if (input.action === "faucet" && chain === route.sourceChain)
@@ -693,7 +682,7 @@ export async function assetAction(session: AssetSession, token: string, input: I
       to: route.assets.token,
       data: encodeFunctionData({ abi: tokenAbi, functionName: "faucet" }),
     });
-  const row = selectRow(route, input.id);
+  const row = await selectRow(route, input.id);
   own(row, session);
   if (input.action === "quote") return quote(route, row);
   if (input.action === "cancel")

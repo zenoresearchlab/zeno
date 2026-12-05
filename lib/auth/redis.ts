@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { redisCommand } from "../protocol/redis-rest";
 import { WalletAuthError, type WalletChallenge as RedisWalletChallenge, type WalletSession } from "./session";
 export type { RedisWalletChallenge };
 
@@ -97,15 +98,7 @@ export class RedisWalletStorage {
 
   private async command(args: (string | number)[]): Promise<unknown> {
     try {
-      const response = await fetch(this.url, {
-        method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000),
-        headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
-        body: JSON.stringify(args),
-      });
-      if (response.ok) {
-        const reply: unknown = await response.json();
-        if (reply && typeof reply === "object" && !("error" in reply) && "result" in reply) return reply.result;
-      }
+      return await redisCommand(this.url, this.token, args);
     } catch { /* A provider error can contain the REST URL or command payload. */ }
     throw unavailable();
   }

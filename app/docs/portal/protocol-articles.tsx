@@ -22,7 +22,7 @@ export const protocolArticles: Article[] = [
         id: "standalone-compute", title: "Standalone encrypted computation",
         body: <><Flow label="A calculation in the Engine workspace" steps={[
           { title: "Browser", detail: "The signed-in tab generates a BFV key pair and encrypts two integers." },
-          { title: "Engine server", detail: "The API stores the ciphertexts in SQLite. The evaluator computes an encrypted result using public parameters." },
+          { title: "Engine server", detail: "The evaluator applies the requested operation to the ciphertexts using public parameters and saves the encrypted result for the signed-in wallet." },
           { title: "Original tab", detail: "The authenticated wallet retrieves the ciphertext. Its tab-held key opens the result." },
         ]} /><p>This path needs a wallet session and a running evaluator. It requires no blockchain transaction. The user trusts the browser with the inputs and the evaluator to apply the selected operation correctly.</p></>,
       },
@@ -32,7 +32,7 @@ export const protocolArticles: Article[] = [
           { title: "Wallet and browser", detail: "The browser seals the amount to the asset key service. The wallet signs a request carrying its commitment." },
           { title: "Evaluator and key service", detail: "The evaluator calculates encrypted balance changes. The trusted key service opens, checks and refreshes the records." },
           { title: "Asset endpoint", detail: "The operator submits the new commitments. The contract checks the pending request, operator and previous account references." },
-        ]} /><p>The server stores authenticated encrypted records in SQLite. The endpoint holds the current references, and the canonical vault holds the underlying mock token. The asset key service can see admitted amounts and refreshed balances. Asset disclosure uses its wallet policy and survives closing a tab.</p></>,
+        ]} /><p>The hosted Robinhood Testnet trial stores authenticated encrypted records in Redis. Disk-backed installations use SQLite. The endpoint holds the current references, and the canonical vault holds the underlying mock token. The asset key service can see admitted amounts and refreshed balances. Asset disclosure uses its wallet policy and survives closing a tab.</p></>,
       },
       {
         id: "routed-compute", title: "Cross-chain encrypted computation",
@@ -115,18 +115,18 @@ export const protocolArticles: Article[] = [
       },
       {
         id: "execution", title: "Run an encrypted addition",
-        body: <><p>In a signed-in browser module, encrypt 17 and 25 under one tab key. The server evaluates their sum, stores the ciphertext, and returns an execution record. Decrypting this record in the originating tab yields 42.</p><CodeBlock language="typescript" code={`import { connectProtocolClient } from "@zenoresearchlab/sdk";
+        body: <><p>Open the Engine and sign in with your wallet. Enter 17 and 25, choose addition and select <strong>Execute Encrypted Computation</strong>. When execution completes, select <strong>Decrypt Result</strong> in the same tab to see 42. This standalone calculation runs off-chain and requires no gas. <Link href="/dashboard/engine">Try encrypted computation</Link></p><p>To run the same calculation with the browser SDK, use a signed-in browser module.</p><CodeBlock language="typescript" code={`import { connectProtocolClient } from "@zenoresearchlab/sdk";
 
 const client = await connectProtocolClient();
 const { payloadId } = await client.encrypt(17, 25, "add");
 const execution = await client.execute(payloadId);
 if (execution.status === "completed") {
   const sum = await client.decrypt(execution); // 42
-}`} /><p>The same operations are available in the Console. Its Executions and Ciphertexts views show record identifiers, operation metadata and references available to the session. <Link href="/dashboard/engine">Open Engine</Link></p></>,
+}`} /><p>The Console’s Executions and Ciphertexts views show the execution identifiers, operation and ciphertext references available to your wallet.</p></>,
       },
       {
         id: "keys-and-results", title: "Input validation and result access",
-        body: <><p>The browser serializes uncompressed SEAL ciphertexts and base64-encodes them for the API. The server checks the wallet recipient, context ID, key and payload identifiers, operation, pair size, encoding, envelope dimensions and successful deserialization. It rejects transparent ciphertexts. The browser enforces the numerical input range. Ciphertext format checks alone cannot establish a hidden input’s value.</p><p>SQLite retains ciphertexts and execution records. The browser keeps the decryption context in memory. Reloading the page, disconnecting or changing the wallet clears access to that key. Signing in again can restore the records while their contents remain encrypted. The server records authorized retrieval. Decryption itself happens in the browser.</p></>,
+        body: <><p>The browser serializes uncompressed SEAL ciphertexts and base64-encodes them for the API. The server checks the wallet recipient, context ID, key and payload identifiers, operation, pair size, encoding, envelope dimensions and successful deserialization. It rejects transparent ciphertexts. The browser enforces the numerical input range. Ciphertext format checks alone cannot establish a hidden input’s value.</p><p>On Vercel the standalone Engine stores encrypted inputs and results in Redis. They expire 24 hours after the inputs are registered. A local installation stores them in SQLite. Only the originating tab holds the decryption key. Reloading the page, disconnecting or changing wallets clears it. Signing in again lets the owner inspect unexpired records, which remain encrypted.</p></>,
       },
       {
         id: "limits", title: "Execution limits and asset keys",
@@ -183,11 +183,12 @@ if (counter) {
     sections: [
       {
         id: "asset-and-networks", title: "Asset and network scope",
-        body: <><p>ZENO Assets is the protocol’s flagship application. Each installation uses its own six-decimal faucet token, mock USDC, and an encrypted ledger backed by that token. The app labels its confidential balances cUSDC. A wallet can claim 1,000 mock tokens once per faucet. These development tokens are distinct from Circle-issued USDC.</p><DocTable headers={["Installation", "Available operations"]} rows={[
+        body: <><p>To try mock USDC in the public App, choose Robinhood Testnet and sign in with a wallet that holds test ETH for gas. Check the installation status before claiming tokens. Each mock installation has its own six-decimal faucet token and encrypted ledger. ZENO Assets labels its confidential balances cUSDC.</p><DocTable headers={["Installation", "Operations after verification"]} rows={[
+          ["Robinhood Testnet · 46630", "Claim mock USDC, Shield, Send and Unshield on the same chain when the operator is active and admits your wallet. Each wallet can claim 1,000 mock tokens once per faucet."],
+          ["Robinhood Mainnet · 4663", "The separate restricted mock trial requires wallet admission. Its mock token and vault have their own addresses. Wallet transactions spend real ETH."],
           ["Local canonical · 31337", "Shield, Send, Unshield and Bridge to 31338. The underlying mock tokens remain in this vault."],
           ["Local satellite · 31338", "Send and Bridge back to 31337. Return balances to the canonical chain for redemption."],
-          ["Robinhood Mainnet · 4663 or Testnet · 46630", "Shield, Send and Unshield on that installation. The service checks the deployment, custody, wallet sponsorship policy, operator readiness and key service. Each network has an independent token and ledger."],
-        ]} /><p>Wallet transactions require gas. A public-network fee is paid in that network’s gas currency even when the asset is a mock token. Availability depends on the selected installation. <Link href="/docs/deployments">Deployment reference</Link></p></>,
+        ]} /><p>A mock vault accepts only its own faucet token, which has no redemption rights with Circle. Native USDG uses its own vault and release checks on Mainnet.</p><p><Link href="/app">Open ZENO Assets</Link> · <Link href="/docs/status#public-app">Check public deployment status</Link> · <Link href="/docs/deployments#native-usdg">Native USDG deployment</Link></p></>,
       },
       {
         id: "shield-unshield", title: "Shield and Unshield",

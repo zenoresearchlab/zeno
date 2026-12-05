@@ -1,6 +1,6 @@
 # Asset keys, evaluation and disclosure
 
-ZENO Assets uses a shared BFV key across the two local mock-asset endpoints. It is separate from the wallet signing key and from the developer Engine's per-tab keys. The local key service is trusted with amounts, balance refreshes and disclosures. It runs in a child process accessible through the web server's private IPC channel.
+ZENO Assets uses a shared BFV key for the accounts in a mock-token installation. The two local endpoints share one key context. The single-chain Robinhood Testnet trial uses its own context. The asset key service can read amounts during admission, balance refresh and disclosure. Wallets sign settlement transactions with separate keys, and the standalone Engine creates a separate key in each browser tab.
 
 ## Amount admission
 
@@ -18,14 +18,20 @@ Before release, the policy process authenticates both input records and independ
 
 ## Authorized disclosure
 
-The web server selects the current account reference from the verified endpoint. The policy process independently validates the HTTP-only SIWE token against the session database and checks the account, local chain and signed balance scope before returning revealed units. Balance references received from a browser do not select the record to decrypt.
+The web server selects the current account reference from the verified endpoint. The key policy validates the HTTP-only SIWE token against the session store and checks the account, selected chain and authenticated balance scope before returning the amount.
 
 A transfer disclosure checks the stored operation ID, owner, network, amount commitment and request binding. The original sender can review their saved draft. After confirmed settlement the recipient can open the transfer. A third party needs a current grant for that operation and the purpose `transfer amount`. Revocation and expiry stop future requests. Recipients can retain information they already retrieved. Wallet addresses, route, timing and operation status are observable; public shield and unshield transactions disclose amounts.
 
-## Running and recovery
+## Hosted Robinhood Testnet
+
+The native Vercel deployment runs the key policy inside a Node.js function. Upstash Redis holds the authenticated ciphertexts, operation records, disclosure permissions and audit entries. It also holds one encrypted copy of the BFV, RSA and HMAC keys and a marker that identifies that copy. The AES-256-GCM wrapping key comes from the server environment variable `ZENO_TESTNET_KMS_WRAPPING_KEY`. The encryption binds the wrapped keys to the Testnet ledger namespace. An operator approves settlement using its wallet.
+
+Keep a private backup of the original wrapping key separate from the Redis backup. To restore the trial, use a consistent copy of the ledger, wrapped keys and identity marker, the same configured namespace and the verified deployment manifest. The chain stores commitments. Recovering balances requires the matching encrypted records and their original keys. An administrator with access to the running function can read asset amounts. [Robinhood deployment guide](robinhood-deployment.md)
+
+## Disk-backed installations
 
 For the supported local production preview, run `npm run build` and `npm start` from the checkout with its `scripts`, `lib` and installed dependencies available. Node loads the separate policy worker with the pinned `tsx` runtime dependency. At startup the worker authenticates an existing encrypted ledger record and refuses to replace a missing key when encrypted records are already present.
 
 Use Node.js 24, the repository's installed dependencies including `tsx`, and the local asset-enabled application. The first asset operation launches the policy process and atomically provisions a key file at `.zeno/asset-keys/keys-v1.json`. Set `ZENO_ASSET_KMS_DIR` to override its directory. The service requires owner-only permissions on the key directory and file (0700 and 0600). Only the admission public key is distributed to browsers. Recoverable backups must include the complete original key file, the matching protocol SQLite database and its committed journal state, deployment manifest and matching EVM state on both networks. Use a consistent snapshot with writes stopped or coordinated. Restoring these together allows the restarted service to read the existing authenticated records. A newly generated key cannot recover an old ledger.
 
-The file holds secret material in local OS-protected storage. The web server and policy child run as the same OS user. Host administrators can access keys and decrypt records. Loss, compromise, independent worker key directories and uncoordinated restoration can invalidate confidentiality or availability. Before a public deployment, isolate custody under a separate identity, implement an authenticated policy service with verifiable asset state and independent finality checks, and replace centralized refresh/disclosure with an audited protocol. Threshold decryption would need joint key generation, authorized collective comparisons and refresh, plus a verified transition for existing ciphertexts. Independent custodians and a new key alone cannot decrypt the existing local ledger.
+The file holds secret material in local OS-protected storage. The web server and policy child run as the same OS user. Host administrators can access keys and decrypt records. Independent key directories or restoring the keys and records from different installations can prevent recovery. Threshold decryption remains a research objective. It would need joint key generation, authorized collective comparisons and refresh, plus a verified transition for existing ciphertexts.

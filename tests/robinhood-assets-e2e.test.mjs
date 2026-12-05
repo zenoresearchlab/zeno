@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { fork } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
@@ -16,9 +18,11 @@ import {
   zeroHash,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { issueChallenge, authenticate, prepareWalletStore, readWalletSession } from "../lib/auth/session.ts";
+import { prepareWalletStore } from "../lib/auth/session.ts";
+import { getWorkspaceWalletStore } from "../lib/auth/workspace-store.ts";
 import { assetAction, assetSnapshot, relayAssetBatch } from "../lib/assets/service.ts";
 import { assetDb } from "../lib/assets/store.ts";
+import { inspectOperator } from "../lib/protocol/public-status.ts";
 import { assetBinding } from "../lib/assets/types.ts";
 import { encryptAssetUnits } from "../lib/assets/asset-client-crypto.ts";
 import { assetAbi, tokenAbi } from "../lib/assets/contracts.ts";
@@ -34,10 +38,30 @@ const factory = createRequire(import.meta.url)(
 const profile = process.env.ZENO_ASSET_NETWORK === "robinhood-testnet" ? "robinhood-testnet" : "robinhood-mainnet";
 const chain = profile === "robinhood-testnet" ? 46630 : 4663;
 const otherChain = chain === 46630 ? 4663 : 46630;
+const hosted = process.env.ZENO_TEST_HOSTED_ASSETS === "1";
+const loopback = process.env.ZENO_TEST_REDIS_REST_LOOPBACK;
+if (hosted) {
+  assert.equal(chain, 46630, "The hosted fixture supports only Robinhood Testnet.");
+  assert.ok(loopback, "Set ZENO_TEST_REDIS_REST_LOOPBACK to a disposable Redis REST fixture.");
+  assert.equal(new URL(loopback).origin, loopback.replace(/\/$/, ""));
+  assert.equal(new URL(loopback).hostname, "127.0.0.1");
+}
+
+async function readFromFreshWorker(token) {
+  const worker = fork(new URL("./robinhood-hosted-asset-worker.mjs", import.meta.url), [], {
+    execArgv: ["--import", "tsx"], timeout: 30_000,
+  });
+  return new Promise((resolve, reject) => {
+    worker.once("error", reject);
+    worker.once("exit", () => reject(new Error("The hosted asset worker exited before returning its observation.")));
+    worker.once("message", reply => reply.error ? reject(new Error(reply.error)) : resolve(reply));
+    worker.send({ token });
+  });
+}
 
 // The real wallet/session store, KMS, gateway, Solidity deployments and SDK are
 // exercised on a loopback EVM. The adapter lets the test advance L2 finality.
-test(profile + " settles encrypted faucet assets end to end", async (t) => {
+test(profile + (hosted ? " hosted" : "") + " settles encrypted faucet assets end to end", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "zeno-rh-ledger-"));
   const node = await startRobinhoodEvm(chain);
   const rpc = await rehearsalRpc(node, chain);
@@ -49,13 +73,27 @@ test(profile + " settles encrypted faucet assets end to end", async (t) => {
     Object.assign(process.env, {
       ZENO_ASSET_NETWORK: profile,
       ZENO_ROBINHOOD_RPC_URL: rpc.url,
+      ZENO_ROBINHOOD_MAINNET_RPC_URL: rpc.url,
+      ZENO_ROBINHOOD_TESTNET_RPC_URL: rpc.url,
       ZENO_ROBINHOOD_ASSET_MANIFEST: join(dir, "manifest.json"),
       ZENO_DB_PATH: join(dir, "ledger.sqlite"),
       ZENO_ASSET_KMS_DIR: join(dir, "keys"),
-      ZENO_ASSET_ALLOWED_WALLETS: [operator.address, alice.address, bob.address].join(","),
+      ZENO_ASSET_ALLOWED_WALLETS: hosted ? "*" : [operator.address, alice.address, bob.address].join(","),
+      ZENO_ASSET_ADMISSION_MODE: "open",
+      ZENO_ASSET_MAX_SHIELD_UNITS: "10000000000",
       ZENO_ASSET_OPERATOR_TX_BUDGET_WEI: "1000000000000000",
       ZENO_ASSET_OPERATOR_DAY_BUDGET_WEI: "10000000000000000",
     });
+    delete process.env.ZENO_ROBINHOOD_ASSET_MANIFEST_JSON;
+    if (hosted) {
+      Object.assign(process.env, {
+        VERCEL: "1", VERCEL_ENV: "production", ZENO_ASSET_OPERATOR_MODE: "wallet",
+        UPSTASH_REDIS_REST_URL: loopback, UPSTASH_REDIS_REST_TOKEN: "disposable-wallet-test",
+        ZENO_AUTH_NAMESPACE: "hosted-asset-test-" + randomUUID(),
+        ZENO_TESTNET_KMS_WRAPPING_KEY: randomBytes(32).toString("hex"),
+      });
+      for (const name of ["KV_REST_API_URL", "KV_REST_API_TOKEN", "ZENO_TESTNET_ASSET_BACKEND_ORIGIN", "ZENO_ASSET_OPERATOR_KEY_FILE"]) delete process.env[name];
+    }
     for (const wallet of [operator, alice, bob])
       await node.client.request({ method: "anvil_setBalance", params: [wallet.address, toHex(10n ** 18n)] });
     const deploymentTx = await node.wallet.sendTransaction({
@@ -80,13 +118,24 @@ test(profile + " settles encrypted faucet assets end to end", async (t) => {
       installed,
     );
     assert.ok(isAddressEqual(installed.token, token) && isAddressEqual(installed.endpoint, endpoint));
+    if (hosted) {
+      process.env.ZENO_ROBINHOOD_ASSET_MANIFEST_JSON = JSON.stringify(installed);
+      delete process.env.ZENO_ROBINHOOD_ASSET_MANIFEST;
+    }
+    if (chain === 46630) {
+      const status = await inspectOperator();
+      assert.equal(status.status, "verified-installation");
+      assert.equal(status.walletAccess, hosted ? "public" : "restricted");
+      assert.equal(status.deploymentTx, deploymentTx);
+      assert.ok(isAddressEqual(status.vault, endpoint));
+    }
     async function login(wallet, activeChain = chain) {
-      const db = prepareWalletStore(assetDb()),
-        origin = "http://localhost:3123";
-      const challenge = issueChallenge(db, wallet.address, activeChain, origin, [chain, otherChain]);
+      const store = hosted ? getWorkspaceWalletStore() : getWorkspaceWalletStore({}, () => prepareWalletStore(assetDb()));
+      const origin = "http://localhost:3123";
+      const challenge = await store.issue(wallet.address, activeChain, origin, [chain, otherChain]);
       const signature = await wallet.signMessage({ message: challenge.message });
-      const { token } = await authenticate(db, challenge.token, signature, origin, [chain, otherChain]);
-      const session = readWalletSession(db, token);
+      const { token } = await store.verify(challenge.token, signature, origin, [chain, otherChain]);
+      const session = await store.read(token);
       assert.ok(session && isAddressEqual(session.address, wallet.address) && session.chainId === activeChain);
       return { wallet, token, session };
     }
@@ -141,7 +190,7 @@ test(profile + " settles encrypted faucet assets end to end", async (t) => {
       return wait(hash);
     }
     const actors = [A, B, O];
-    for (const mode of ["file", "wallet"]) {
+    for (const mode of (hosted ? ["wallet"] : ["file", "wallet"])) {
       await t.test(mode + " settlement, independent finality and reserve reconciliation", async () => {
         process.env.ZENO_ASSET_OPERATOR_MODE = mode;
         if (mode === "file") {
@@ -211,7 +260,7 @@ test(profile + " settles encrypted faucet assets end to end", async (t) => {
           assert.equal(op.status, "pending");
           let settlement;
           if (mode === "wallet") {
-            await relayAssetBatch();
+            if (!hosted) await relayAssetBatch();
             assert.equal(rawSends(), submissions);
             await assert.rejects(act(actor, { action: "operatorQuote", id }));
             const operatorState = await snapshot(O);
@@ -263,6 +312,12 @@ test(profile + " settles encrypted faucet assets end to end", async (t) => {
         assert.deepEqual([await balance(A), await balance(B)], [startAlice + shield - send, startBob + send]);
         assert.equal((await act(B, { action: "details", id: transfer })).units, String(send));
         await assert.rejects(act(O, { action: "details", id: transfer }));
+        const grant = { action: "grant", id: transfer, reader: operator.address, purpose: "transfer amount", expiresAt: Date.now() + 60_000 };
+        await assert.rejects(act(B, grant), /originating wallet/);
+        await act(A, grant);
+        assert.equal((await act(O, { action: "details", id: transfer })).units, String(send));
+        await act(A, { action: "revoke", id: transfer, reader: operator.address });
+        await assert.rejects(act(O, { action: "details", id: transfer }));
         await settle(B, "unshield", unshield);
         const expected = initialBacking + shield - unshield;
         assert.equal(await balance(B), startBob + send - unshield);
@@ -270,6 +325,12 @@ test(profile + " settles encrypted faucet assets end to end", async (t) => {
         assert.equal(await backing(), expected);
         assert.equal(await publicBalance(endpoint), expected);
         assert.equal((await balance(A)) + (await balance(B)), expected);
+        if (hosted) {
+          const recovered = await readFromFreshWorker(B.token);
+          assert.equal(recovered.available, true);
+          assert.equal(BigInt(recovered.balance), startBob + send - unshield);
+          assert.ok(recovered.operations.some(op => op.id === transfer && op.status === "completed"));
+        }
         await assert.rejects(
           act(A, {
             action: "prepare",
@@ -372,6 +433,7 @@ test(profile + " settles encrypted faucet assets end to end", async (t) => {
         }
       });
     }
+    if (hosted) assert.deepEqual(await readdir(dir), ["manifest.json"], "Hosted requests must keep their ledger and keys off the filesystem.");
   } finally {
     await rpc.close();
     node.stop();

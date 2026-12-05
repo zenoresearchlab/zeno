@@ -17,6 +17,7 @@ import {
 } from "../lib/assets/contracts.ts";
 import {
   robinhoodClient,
+  currentRobinhoodManifest,
   robinhoodGenesis,
   verifyRobinhoodManifest,
   publicSettlementReady,
@@ -27,6 +28,22 @@ const artifacts = createRequire(import.meta.url)("../lib/contracts/robinhood-ass
 const factory = artifacts.RobinhoodAssetDeployment,
   endpointAbi = artifacts.RobinhoodAssetEndpoint.abi,
   tokenAbi = artifacts.RobinhoodMockUSDC.abi;
+
+test("testnet settlement and mainnet USDG verification can use separate RPC providers", (t) => {
+  const names = ["ZENO_ROBINHOOD_RPC_URL", "ZENO_ROBINHOOD_MAINNET_RPC_URL", "ZENO_ROBINHOOD_TESTNET_RPC_URL"];
+  const previous = names.map(name => process.env[name]);
+  t.after(() => names.forEach((name, i) => {
+    if (previous[i] === undefined) delete process.env[name];
+    else process.env[name] = previous[i];
+  }));
+  process.env.ZENO_ROBINHOOD_RPC_URL = "https://legacy.example";
+  process.env.ZENO_ROBINHOOD_MAINNET_RPC_URL = "https://archive.example";
+  process.env.ZENO_ROBINHOOD_TESTNET_RPC_URL = "https://testnet.example";
+  assert.equal(robinhoodClient(4663).transport.url, "https://archive.example");
+  assert.equal(robinhoodClient(46630).transport.url, "https://testnet.example");
+  delete process.env.ZENO_ROBINHOOD_TESTNET_RPC_URL;
+  assert.equal(robinhoodClient(46630).transport.url, "https://legacy.example");
+});
 
 test("asset transport verifies finality and bounds settlements signed by the operator service or wallet", async () => {
   const chain = 4663,
@@ -77,6 +94,17 @@ test("asset transport verifies finality and bounds settlements signed by the ope
     await assert.rejects(verifyRobinhoodManifest(manifest, 46630));
     writeFileSync(process.env.ZENO_ROBINHOOD_ASSET_MANIFEST, JSON.stringify(manifest));
     const route = await verifiedAssetRoute(chain);
+    process.env.ZENO_ROBINHOOD_ASSET_MANIFEST_JSON = JSON.stringify(manifest);
+    await assert.rejects(currentRobinhoodManifest(chain), /one Robinhood asset manifest source/);
+    delete process.env.ZENO_ROBINHOOD_ASSET_MANIFEST;
+    try {
+      assert.deepEqual(await currentRobinhoodManifest(chain), manifest);
+      process.env.ZENO_ROBINHOOD_ASSET_MANIFEST_JSON = JSON.stringify({ ...manifest, operator: other });
+      await assert.rejects(currentRobinhoodManifest(chain), /Installer receipt/);
+    } finally {
+      delete process.env.ZENO_ROBINHOOD_ASSET_MANIFEST_JSON;
+      process.env.ZENO_ROBINHOOD_ASSET_MANIFEST = join(tmp, "manifest.json");
+    }
     assert.equal(await publicSettlementReady(chain, operator), true);
     assert.equal(getPublicOperatorAccess(chain, owner), false);
     const walletTx = async (address, abi, functionName, args = []) => {

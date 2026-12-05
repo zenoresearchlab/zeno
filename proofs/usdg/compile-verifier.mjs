@@ -11,11 +11,15 @@ const generatedSource = "GeneratedGroth16Verifier.sol";
 
 /** Compile the adapter against DIR's exported circuit key, using stable metadata source names. */
 export function compileVerifier(dir) {
+  return compileVerifierSource(readFileSync(join(dir, generatedSource), "utf8"));
+}
+
+export function compileVerifierSource(source) {
   const input = {
     language: "Solidity",
     sources: {
       [adapterSource]: { content: readFileSync(new URL(adapterSource, import.meta.url), "utf8") },
-      [generatedSource]: { content: readFileSync(join(dir, generatedSource), "utf8") },
+      [generatedSource]: { content: source },
     },
     settings: {
       optimizer: { enabled: true, runs: 200 },

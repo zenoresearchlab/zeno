@@ -45,8 +45,16 @@ On 4 December 2026 the public network and issuer records agreed on the token add
    npm run test:assets:usdg
    ```
 
-2. Import and verify the published ceremony files, compile the verifier and independently compare its runtime hash with the release record. The planner needs the reviewed verifier’s deployed address and hash, the designated guardian’s public address, the deployment wallet’s public address and the approved cap in USDG base units. [Verify ceremony parameters and build the verifier](../proofs/usdg/README.md#production-parameters-and-recovery)
-3. With those public values set in your shell, generate the unsigned creation transaction. A gas estimate and wallet balance are observations at the time of the quote. The planner sends no transaction.
+2. Import and verify the published ceremony files. Set `RELEASE_DIR` to the verified artifact directory and obtain both the manifest SHA-256 and the verifier runtime hash from the independently reviewed release record. Generate an unsigned creation transaction for the verifier. The planner checks the supplied-ceremony manifest, hashes the generated source, recompiles the verifier and checks its runtime hash before quoting gas. Review the creation data, sender, fee ceiling and pending nonce in your deployment wallet. After signing, wait for finality and set `VERIFIER_ADDRESS` from the successful creation receipt. [Verify ceremony parameters and build the verifier](../proofs/usdg/README.md#production-parameters-and-recovery)
+
+   ```sh
+   npm run assets:plan:usdg -- verifier \
+     --sender "$DEPLOYER_ADDRESS" --artifacts "$RELEASE_DIR" \
+     --manifest-sha256 "$ZENO_USDG_ARTIFACT_MANIFEST_SHA256" \
+     --verifier-code-hash "$VERIFIER_CODE_HASH"
+   ```
+
+3. Generate the unsigned vault creation transaction with the designated guardian and the approved cap in six-decimal USDG base units. This step checks that the verifier at the confirmed address matches the reviewed runtime. Both planners quote the current pending nonce and gas price. Recheck the plan if the sender’s nonce changes before signing.
 
    ```sh
    npm run assets:plan:usdg -- \
@@ -66,7 +74,7 @@ Set these server environment variables from the reviewed release record. The onl
 
 | Environment variable | Value |
 | --- | --- |
-| `ZENO_ROBINHOOD_RPC_URL` | Robinhood Mainnet archive endpoint supporting finalized blocks and canonical EIP-1898 state reads |
+| `ZENO_ROBINHOOD_MAINNET_RPC_URL` | Robinhood Mainnet archive endpoint supporting finalized blocks and canonical EIP-1898 state reads |
 | `ZENO_USDG_VAULT_ADDRESS` | Deployed verification vault address |
 | `ZENO_USDG_VAULT_DEPLOYMENT_TX` | Finalized direct creation transaction hash for this vault |
 | `ZENO_USDG_VAULT_CODE_HASH` | Keccak-256 of its deployed runtime, including constructor immutables |
@@ -103,6 +111,56 @@ export NODE_OPTIONS='--network-family-autoselection-attempt-timeout=3000 --dns-r
 4. Open **ZENO App → Assets**, select **Testnet**, and claim mock USDC. Shield a small amount. Confirm its settlement from the operator wallet under **Activity**. Send part to a second test wallet, then unshield there. Each operation has a source transaction and a settlement transaction to check in the testnet explorer.
 
 The dashboard header switches the wallet network and requests a fresh sign-in message for that chain. During this trial, Mainnet offers wallet and network inspection. Switching back to Testnet restores the testnet portfolio and requests.
+
+### Run the Testnet trial on Vercel and Upstash
+
+The public website can run the entire single-chain mock USDC trial on Vercel with Upstash for Redis. Each participant signs their own requests. The funded operator reviews and signs each settlement from **App → Activity** on Testnet. Opening Activity with the operator wallet reconciles outstanding requests against finalized chain events, including transactions whose sender closed the App. Progress also updates when a participant checks a request.
+
+Install the Testnet contracts with the wallet procedure below using chain **46630**. The installer verifies the final receipt and saves the public manifest. Set the following variables in the Vercel project's **Production** environment and redeploy.
+
+| Variable | Production setting for the mock Testnet trial |
+| --- | --- |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Read/write Upstash REST integration already used for wallet sessions. The matching `UPSTASH_REDIS_REST_*` pair also works. |
+| `ZENO_ASSET_NETWORK` | `robinhood-testnet` |
+| `ZENO_ASSET_OPERATOR_MODE` | `wallet` |
+| `ZENO_ASSET_ALLOWED_WALLETS` | `*` opens the trial to all signed-in Testnet wallets, subject to admission and storage limits. |
+| `ZENO_ASSET_OPERATOR_TX_BUDGET_WEI` | Maximum operator fee per transaction, e.g. `100000000000000` wei in test ETH. |
+| `ZENO_ROBINHOOD_ASSET_MANIFEST_JSON` | Contents of the finalized `.zeno/robinhood-assets-46630.json` from this installation. |
+| `ZENO_TESTNET_KMS_WRAPPING_KEY` | Sensitive, server-only variable. Generate 32 random bytes with `openssl rand -hex 32`. Save an independent private backup. |
+
+Keep the database and namespace stable across releases. The operator key service encrypts its persistent key bundle under the wrapping key. Active balance preimages must survive function restarts. Use a dedicated database for the trial or isolate previews from its production data and capacity. Configure Redis to reject writes when full and disable eviction. Losing the database or wrapping key can make existing confidential balances unrecoverable. The operator has the ability to open test amounts. The separate standalone Engine uses a browser-held decryption key.
+
+The free-tier trial has a lifetime allowance of 384 ciphertext slots and 64 additional slots for settlement retries. Admission reserves space for settlement and full withdrawals. Each wallet can have four ordinary requests outstanding. At capacity, participants with a funded balance can use their reserved full Unshield. Repeated cancellations and changed balances can exhaust the retry allowance. The service retains commitments and their preimages across releases. Monitor capacity and keep the trial database backed up.
+
+After deployment, open **Docs → Status** and verify the installation link. Sign in with two Testnet wallets, claim mock USDC in the first, Shield, Send to the second and Unshield there. Use the operator wallet to settle each request. Inspect each finalized receipt in Activity and verify the public balance after Unshield. These transactions use faucet mock USDC and test ETH.
+
+### Run the Testnet operator behind the Vercel App
+
+Use the same release on Vercel and on one always-on Node.js 24 host with HTTPS and a persistent disk. The public App sends the signed-in wallet's Testnet asset requests to that host. The host checks the wallet session, stores the encrypted ledger, runs the key service and indexes finalized transactions. The operator approves settlement in its wallet from **Activity**.
+
+1. Install the Testnet contracts with the wallet procedure below. After finality, the installer writes `.zeno/robinhood-assets-46630.json`. Supply the contents of that public JSON file as `ZENO_ROBINHOOD_ASSET_MANIFEST_JSON` on the operator host. Alternatively, mount the file and point `ZENO_ROBINHOOD_ASSET_MANIFEST` at it. Both sources undergo the same on-chain verification.
+2. Configure the production environments as shown below. Replace the example paths with locations on the attached disk. Use a dedicated HTTPS origin that you control for the operator. It receives the wallet session cookie and can handle confidential test amounts.
+
+| Set on | Variable | Value |
+| --- | --- | --- |
+| Vercel and operator | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Same Redis REST URL and read/write token used for wallet login. The existing `UPSTASH_REDIS_REST_*` pair also works. |
+| Vercel and operator | `ZENO_AUTH_NAMESPACE` | Same explicit production namespace, for example `zeno-workspace-production`. Use a different namespace for previews. Wallets sign in again after a change. |
+| Vercel and operator | `ZENO_APP_ORIGIN` | Public App origin, e.g. `https://zenoprivate.tech`. |
+| Operator | `ZENO_DB_PATH` | Persistent SQLite ledger path, e.g. `/data/zeno/protocol.sqlite`. |
+| Operator | `ZENO_ASSET_KMS_DIR` | Private directory on the persistent disk, e.g. `/data/zeno/asset-keys`. Keep the original keys and ledger together when restoring a backup. |
+| Operator, optional | `ZENO_ROBINHOOD_TESTNET_RPC_URL` | Dedicated Robinhood Testnet RPC. The public endpoint is the default. Chain-specific RPC settings take priority over the existing shared `ZENO_ROBINHOOD_RPC_URL` setting. |
+| Vercel only | `ZENO_TESTNET_ASSET_BACKEND_ORIGIN` | HTTPS origin of the operator host. Use the origin alone, with no path or credentials. |
+
+3. On the operator host, initialize the SDK submodule, install dependencies and build the application. Set the host's start command to `npm run assets:host:testnet`. It starts the production HTTP server and the relay as the same service with the Testnet wallet profile. The host routes HTTPS to its configured `PORT`. Configure the hosting service to restart the process on failure.
+
+   ```sh
+   git submodule update --init -- packages/sdk/zeno-sdk
+   npm ci
+   npm run build
+   npm run assets:host:testnet
+   ```
+
+4. Redeploy Vercel with the updated code and settings. Sign in to **App → Assets** on chain 46630, claim mock USDC and Shield a small test amount. Approve settlement from the configured operator wallet in **Activity**. Send some of that balance to a second test wallet and Unshield there, settling each request. Check each wallet's final balance and the finalized transaction receipts.
 
 ### Review and install with a wallet
 

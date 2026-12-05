@@ -8,8 +8,8 @@ export const challengeCookie = "zeno_wallet_challenge";
 export const sessionCookie = "zeno_wallet_session";
 export const supportedChainIds = () => getProtocolNetworks().map(network => network.id);
 
-export async function getWalletSession() {
-  const token = (await cookies()).get(sessionCookie)?.value;
+export async function getWalletSession(cookieValue?: string) {
+  const token = cookieValue ?? (await cookies()).get(sessionCookie)?.value;
   if (!token) return null;
   const session = await getWorkspaceWalletStore().read(token);
   return session && supportedChainIds().includes(session.chainId) ? session : null;

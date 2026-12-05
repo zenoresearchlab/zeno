@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { inspectWorkspace } from "../lib/protocol/public-status.ts";
+import { getProtocolDb } from "../lib/protocol/db.ts";
 import { getWorkspaceWalletStore } from "../lib/auth/workspace-store.ts";
 import { RedisWalletStorage, redisWalletConfig } from "../lib/auth/redis.ts";
 
@@ -79,6 +81,7 @@ function stores(t) {
 
 test("hosted workers consume a wallet challenge once, rotate sessions and share logout immediately", async t => {
   const { first, second, otherSite } = stores(t);
+  assert.equal(await first.checkChallengeStorage(), true);
   const wallet = privateKeyToAccount(generatePrivateKey());
   const issue = previous => first.issue(wallet.address, chain, origin, allowed, previous);
   const sign = challenge => wallet.signMessage({ message: challenge.message });
@@ -143,4 +146,56 @@ test("hosted storage accepts matching Marketplace credentials and normalizes pro
   await checkOutage();
   upstream.mock.mockImplementation(async () => { throw Error("Internal provider detail"); });
   await checkOutage();
+});
+
+test("anonymous status checks coalesce probes and expose only verified public fields", async t => {
+  for (const name of ["ZENO_DB_PATH", "VERCEL", "VERCEL_ENV", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN",
+    "KV_REST_API_URL", "KV_REST_API_TOKEN", "ZENO_USDG_VAULT_ADDRESS", "ZENO_TESTNET_ASSET_BACKEND_ORIGIN"]) {
+    const previous = process.env[name];
+    t.after(() => { if (previous === undefined) delete process.env[name]; else process.env[name] = previous; });
+    delete process.env[name];
+  }
+  process.env.ZENO_DB_PATH = ":memory:";
+  const origin = "https://operator.example";
+  process.env.ZENO_TESTNET_ASSET_BACKEND_ORIGIN = origin;
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const installation = {
+    chainId: 46630, status: "verified-installation", walletAccess: "public", admission: "open",
+    token: "0x0000000000000000000000000000000000000001", vault: "0x0000000000000000000000000000000000000002",
+    deploymentTx: "0x" + "ab".repeat(32), maxShieldUnits: "10000000000",
+  };
+  let calls = 0;
+  let payload = { ...installation, privateField: "private-test-marker" };
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(String(url), origin + "/api/status/operator");
+    assert.equal(init.redirect, "error");
+    assert.equal(new Headers(init.headers).has("cookie"), false);
+    assert.equal(new Headers(init.headers).has("authorization"), false);
+    calls++;
+    return Response.json(payload);
+  });
+  const [first, second] = await Promise.all([inspectWorkspace(), inspectWorkspace()]);
+  assert.deepEqual(first, second);
+  assert.equal(calls, 1);
+  assert.equal(first.walletSignIn.sessionStorage, "writable");
+  assert.deepEqual(first.engine, { evaluator: "loaded", storage: "readable", app: "/dashboard/engine" });
+  assert.equal(first.usdgMainnet.status, "not-configured");
+  assert.equal(first.mockUsdcTestnet.vault, installation.vault);
+  assert.equal(first.mockUsdcTestnet.settlement, "checked-after-sign-in");
+  assert.doesNotMatch(JSON.stringify(first), /private-test-marker|operator\.example/);
+  assert.equal(getProtocolDb().prepare("SELECT COUNT(*) AS n FROM wallet_challenges WHERE origin=?").get("https://status.invalid").n, 0);
+
+  process.env.VERCEL = "1";
+  process.env.VERCEL_ENV = "production";
+  process.env.ZENO_USDG_VAULT_ADDRESS = "incomplete-release";
+  payload = { ...installation, deploymentTx: "private-test-marker" };
+  now += 61_000;
+  const stale = await inspectWorkspace();
+  assert.equal(calls, 2);
+  assert.equal(stale.walletSignIn.sessionStorage, "unavailable");
+  assert.deepEqual(stale.engine, { evaluator: "loaded", storage: "unavailable", app: "/dashboard/engine" });
+  assert.equal(stale.usdgMainnet.status, "unverified");
+  assert.equal(stale.mockUsdcTestnet.status, "unverified");
+  assert.doesNotMatch(JSON.stringify(stale), /private-test-marker|incomplete-release/);
 });

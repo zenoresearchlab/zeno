@@ -41,11 +41,17 @@ function db() {
 export const digest = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
 const reference = (hash: string) => `sha256:${hash}`;
 
-export function savePayload(ownerAddress: string, pair: EncryptedPair, a: Buffer, b: Buffer) {
+export function enginePayloadIdentity(ownerAddress: string, pair: EncryptedPair, a: Uint8Array, b: Uint8Array) {
   const owner = ownerAddress.toLowerCase();
   const ha = digest(a),
     hb = digest(b);
-  const commitment = `0x${digest(JSON.stringify(["zeno:bfv-payload:v1", engineContextId, pair.keyId, owner, pair.operation, ha, hb]))}`;
+  const commitment = `0x${digest(JSON.stringify(["zeno:bfv-payload:v1", engineContextId, pair.keyId, owner, pair.operation, ha, hb]))}` as const;
+  return { ha, hb, commitment };
+}
+
+export function savePayload(ownerAddress: string, pair: EncryptedPair, a: Buffer, b: Buffer) {
+  const owner = ownerAddress.toLowerCase();
+  const { ha, hb, commitment } = enginePayloadIdentity(owner, pair, a, b);
   const database = db();
   const existing = database
     .prepare("SELECT owner, commitment FROM engine_payload WHERE id=?")

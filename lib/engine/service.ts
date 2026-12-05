@@ -1,6 +1,7 @@
 import { createBfvContext, evaluateCiphertexts, hasValidInputs } from "./bfv";
 import { engineContextId, isEngineOperation, type EncryptedPair } from "./types";
 import { EngineError, evaluateOnce, inputBytes, savePayload } from "./store";
+import { hostedEngineStore } from "./runtime-store";
 
 export { readEnginePayload } from "./store";
 
@@ -59,7 +60,9 @@ export async function registerEncryptedPair(owner: string, value: unknown) {
     }
     return bytes;
   });
-  return savePayload(owner, value as EncryptedPair, binaries[0], binaries[1]);
+  const pair = value as EncryptedPair;
+  return hostedEngineStore()?.save(owner, pair, binaries[0], binaries[1])
+    ?? savePayload(owner, pair, binaries[0], binaries[1]);
 }
 
 export async function executeEnginePayload(
@@ -68,6 +71,19 @@ export async function executeEnginePayload(
   messageId: string | null = null,
 ) {
   const { seal, context } = await service();
+  const remote = hostedEngineStore();
+  if (remote) {
+    if (messageId !== null) throw new EngineError("Gateway-bound execution requires the Gateway ledger.", 409);
+    const input = await remote.inputs(owner, payloadId);
+    if ("execution" in input) return input.execution;
+    const start = performance.now();
+    let output: Uint8Array | null = null;
+    try {
+      output = evaluateCiphertexts(seal, context, input.operation, input.left, input.right);
+    } catch { /* Record the failed execution without exposing the native error. */ }
+    const elapsed = Math.round((performance.now() - start) * 100) / 100;
+    return remote.finish(owner, payloadId, input.commitment, output, elapsed);
+  }
   return evaluateOnce(owner, payloadId, messageId, (operation) => {
     const [left, right] = inputBytes(owner, payloadId);
     return evaluateCiphertexts(seal, context, operation, left, right);

@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import {
   encodeAbiParameters, formatEther, getAddress, getContractAddress, keccak256, maxUint256,
   padHex, parseAbiParameters, toHex, zeroAddress, zeroHash,
 } from "viem";
-import { parseUsdgPlanArgs, planUsdgVault } from "../scripts/robinhood-usdg-plan.ts";
+import { parseUsdgPlanArgs, planUsdgVault, planUsdgVerifier } from "../scripts/robinhood-usdg-plan.ts";
+import { compileVerifierSource } from "../proofs/usdg/compile-verifier.mjs";
 
 const token = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
 const genesis = "0xaad15f3d702aaea00caf3e9bb56395efe9127bc3b31b24921abf1eee3409305c";
@@ -93,6 +97,57 @@ test("plans the compiled vault with the reviewed constructor inputs and explicit
 
 test("an insufficient pending balance is reflected in the unsigned plan", async () => {
   assert.equal((await planUsdgVault(fixture({ balance: 121999n }).client, args())).funded, false);
+});
+
+test("verifier planning binds its creation bytecode to both release pins before quoting the transaction", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "zeno-usdg-verifier-plan-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const name = "GeneratedGroth16Verifier.sol";
+  const source = `pragma solidity ^0.8.28;
+    contract Groth16Verifier {
+      function verifyProof(uint256[2] calldata, uint256[2][2] calldata, uint256[2] calldata, uint256[15] calldata)
+        external pure returns (bool) { return false; }
+    }`;
+  const sha256 = value => createHash("sha256").update(value).digest("hex");
+  const artifact = compileVerifierSource(source);
+  const fields = { profile: "supplied-ceremony", publicSignals: 15, sha256: { [name]: sha256(source) },
+    phase1Contributions: 2, phase2Contributions: 2 };
+  const sourceFile = join(dir, name), manifestFile = join(dir, "manifest.json");
+  await writeFile(sourceFile, source);
+  const { client, estimates } = fixture();
+  function plan(pin, codeHash = artifact.runtimeCodeHash) {
+    return planUsdgVerifier(client, ["--sender", sender, "--artifacts", dir, "--manifest-sha256", pin,
+      "--verifier-code-hash", codeHash]);
+  }
+
+  const manifest = JSON.stringify(fields);
+  await writeFile(manifestFile, manifest);
+  await assert.rejects(plan("12".repeat(32)), /manifest differs/);
+  await assert.rejects(plan(sha256(manifest), expectedHash), /Rebuilt verifier runtime/);
+  await writeFile(sourceFile, source + "\n");
+  await assert.rejects(plan(sha256(manifest)), /source differs/);
+  await writeFile(sourceFile, source);
+  const devManifest = JSON.stringify({ ...fields, profile: "development-only" });
+  await writeFile(manifestFile, devManifest);
+  await assert.rejects(plan(sha256(devManifest)), /supplied-ceremony/);
+  for (const phase of ["phase1Contributions", "phase2Contributions"]) {
+    const importedDev = JSON.stringify({ ...fields, [phase]: 1 });
+    await writeFile(manifestFile, importedDev);
+    await assert.rejects(plan(sha256(importedDev)), /multiparty ceremony/);
+  }
+  assert.equal(estimates.length, 0);
+
+  await writeFile(manifestFile, manifest);
+  const result = await plan(sha256(manifest));
+  assert.equal(result.kind, "unsigned-verifier-creation");
+  assert.equal(result.chainId, 4663);
+  assert.equal(result.artifactManifestSha256, sha256(manifest));
+  assert.equal(result.verifierCodeHash, artifact.runtimeCodeHash);
+  assert.equal(result.predictedVerifier, getContractAddress({ from: sender, nonce: 17n }));
+  assert.equal(result.creationDataHash, keccak256(artifact.bytecode));
+  assert.equal(result.transaction.data, artifact.bytecode);
+  assert.equal(result.funded, true);
+  assert.equal(estimates.length, 1);
 });
 
 test("missing, duplicate, malformed and out-of-range inputs fail before any RPC call", () => {
