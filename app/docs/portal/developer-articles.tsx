@@ -169,8 +169,16 @@ export const developerArticles: Article[] = [
     slug: "developers/sdk",
     title: "SDK workflows",
     headline: "From a prepared request to a confirmed result.",
-    summary: "Use the ZENO browser SDK to route an encrypted computation, inspect a local contract, move mock assets and authorize a reader.",
+    summary: "Use the ZENO SDK to move confidential assets, run encrypted computations and integrate Qozmo wallet workflows.",
     sections: [
+      { id: "qozmo", title: "Integrate a Qozmo wallet", body: <>
+        <p>The three Qozmo entry points work independently of a ZENO session. Import the one your wallet screen needs.</p>
+        <DocTable headers={["SDK entry point", "Wallet workflow"]} rows={[
+          [codeCell("@zenoresearchlab/sdk/qozmo/payments"), "Create a native-currency invoice with an explicit chain and decimal amount. Share the full invoice with a dashboard link, or encode the address, chain and amount in a QR code."],
+          [codeCell("@zenoresearchlab/sdk/qozmo/proofs"), "Verify an exported Quantum Lab proof offline. A trusted fingerprint identifies the expected SLH-DSA key. The EVM address and chain are signed context."],
+          [codeCell("@zenoresearchlab/sdk/qozmo/receipts"), "Use a public RPC client to check one ERC-4337 v0.7 operation by account, transaction hash and UserOperation hash. The result distinguishes execution success from a revert inside a mined bundle."],
+        ]} />
+      </> },
       { id: "route", title: "Submit an encrypted Gateway request", body: <>
         <p>Start the local pair and sign in on chain 31337. Call this function from a user action with their EIP-1193 provider. Implement <code>review</code> to display the message ID and estimated fee, and <code>save</code> to retain the original ID and returned hash in wallet-scoped activity. The wallet shows the transaction before sending.</p>
         <CodeBlock code={gatewayExample} language="typescript" />
