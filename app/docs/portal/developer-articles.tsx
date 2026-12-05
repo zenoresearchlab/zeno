@@ -169,15 +169,16 @@ export const developerArticles: Article[] = [
     slug: "developers/sdk",
     title: "SDK workflows",
     headline: "From a prepared request to a confirmed result.",
-    summary: "Use the ZENO SDK to move confidential assets, run encrypted computations and integrate Qozmo wallet workflows.",
+    summary: "Add post-quantum signatures to a wallet, work with EVM payments and receipts, or use ZENO's confidential asset and computation APIs.",
     sections: [
-      { id: "qozmo", title: "Integrate a Qozmo wallet", body: <>
-        <p>The three Qozmo entry points work independently of a ZENO session. Import the one your wallet screen needs.</p>
+      { id: "wallet-toolkit", title: "Add post-quantum signatures to your wallet", body: <>
+        <p>These modules run independently of a ZENO session. Your project chooses the signature algorithm, defines the message and its signing context, and manages key enrollment and recovery.</p>
         <DocTable headers={["SDK entry point", "Wallet workflow"]} rows={[
-          [codeCell("@zenoresearchlab/sdk/qozmo/payments"), "Create a native-currency invoice with an explicit chain and decimal amount. Share the full invoice with a dashboard link, or encode the address, chain and amount in a QR code."],
-          [codeCell("@zenoresearchlab/sdk/qozmo/proofs"), "Verify an exported Quantum Lab proof offline. A trusted fingerprint identifies the expected SLH-DSA key. The EVM address and chain are signed context."],
-          [codeCell("@zenoresearchlab/sdk/qozmo/receipts"), "Use a public RPC client to check one ERC-4337 v0.7 operation by account, transaction hash and UserOperation hash. The result distinguishes execution success from a revert inside a mined bundle."],
+          [codeCell("@zenoresearchlab/sdk/quantum/signatures"), "Create a signer or restore it from a wallet-managed seed. Sign and verify detached ML-DSA-65 or SLH-DSA-SHA2-256f signatures over the original bytes with an explicit application context."],
+          [codeCell("@zenoresearchlab/sdk/wallet/payments"), "Create or parse an ERC-681 native payment URI with an explicit EVM chain, recipient and integer amount in base units."],
+          [codeCell("@zenoresearchlab/sdk/wallet/receipts"), "Inspect an ERC-4337 v0.7 operation by sender, transaction hash and UserOperation hash. Use the canonical EntryPoint or specify a trusted compatible deployment."],
         ]} />
+        <p>Verifying a signature authenticates the message against the supplied public key. On-chain spending requires a smart account that enforces the corresponding validation policy.</p>
       </> },
       { id: "route", title: "Submit an encrypted Gateway request", body: <>
         <p>Start the local pair and sign in on chain 31337. Call this function from a user action with their EIP-1193 provider. Implement <code>review</code> to display the message ID and estimated fee, and <code>save</code> to retain the original ID and returned hash in wallet-scoped activity. The wallet shows the transaction before sending.</p>
